@@ -1,0 +1,33 @@
+namespace bajv.runtime.regex_tests
+
+priv fn matches(pattern: str, s: str) -> bool {
+    let m = try {
+        bajv.runtime.regex.Matcher.compile(pattern, bajv.runtime.regex.Options {})?
+    } catch {
+        bajv.runtime.regex.InvalidPattern { .. } => return false,
+    }
+    bajv.runtime.regex.is_match(m, s)
+}
+
+test "regex literals anchors and quantifiers" {
+    assert matches("^a*$", "aaa")
+    assert !matches("^a*$", "aab")
+    assert matches("a+", "baaaab")
+    assert !matches("^a+$", "")
+    assert matches("aaa*", "aa")
+    assert matches("aaa*", "aaaa")
+    assert matches("aaa*", "aaX")
+}
+
+test "regex classes dot and groups" {
+    assert matches("[0-9]{2,}", "a42")
+    assert !matches("[0-9]{2,}", "a4b")
+    assert matches("f.*o", "foo")
+    assert matches("f.o", "fXo")
+    assert matches("f.o", "foo")
+    assert matches(r#"(ab|cd)+"#, "abcdab")
+    assert !matches(r#"^(ab|cd)+$"#, "abcdX")
+    assert matches("^á", "ábc")
+    assert matches("\\d{3}-\\w+", "123-x_y")
+    assert matches("a{2,3}?b", "aaab")
+}

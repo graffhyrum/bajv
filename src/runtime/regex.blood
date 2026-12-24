@@ -1,0 +1,517 @@
+namespace bajv.runtime.regex
+
+// Compact backtracking matcher for the JSON Schema ECMA-262 pattern subset:
+// literals, ., ^, $, character classes, escapes, groups, alternation and
+// greedy/lazy quantifiers (*, +, ?, {m}, {m,}, {m,n}).
+// No backreferences, lookaround or Unicode property escapes.
+
+pub struct InvalidPattern {
+    pub message: str = "invalid pattern",
+}
+
+pub struct Matcher {
+    pub insts: Vec<Inst>,
+}
+
+pub enum Inst {
+    Char { c: u32 }
+    Any
+    Class { negated: bool, ranges: Vec<(u32, u32)> }
+    AssertStart
+    AssertEnd
+    Split { a: u64, b: u64 }
+    Jump { target: u64 }
+    Match
+}
+
+@derive(Copy)
+pub struct Options {
+    pub unicode: bool = true
+}
+
+pub fn Matcher.compile(pattern: str, options: Options) -> Matcher fails { InvalidPattern } {
+    let _ = options
+    let chars: Vec<u32> = []
+    for c: u32 in pattern.chars() {
+        chars.push(c)
+        continue()
+    }
+    let parser = Parser { chars, pos: 0 }
+    let ast = parse_alt(mut parser)?
+    let insts: Vec<Inst> = []
+    emit(ast, mut insts)
+    insts.push(Inst.Match)
+    Matcher { insts }
+}
+
+pub fn is_match(m: Matcher, s: str) -> bool {
+    let chars: Vec<u32> = []
+    for c: u32 in s.chars() {
+        chars.push(c)
+        continue()
+    }
+    loop (start: u64 = 0) {
+        if start > chars.len() {
+            break false
+        }
+        if exec(m.insts, chars, start) {
+            break true
+        }
+        continue(start + 1)
+    }
+}
+
+pub struct Parser {
+    pub chars: Vec<u32>
+    pub pos: u64
+}
+
+pub enum Ast {
+    Empty
+    Char { c: u32 }
+    Any
+    Class { negated: bool, ranges: Vec<(u32, u32)> }
+    AssertStart
+    AssertEnd
+    Concat { items: Vec<Ast> }
+    Alt { branches: Vec<Ast> }
+    Repeat {
+        inner: Vec<Ast>
+        min: u64
+        max: Option<u64>
+        greedy: bool
+    }
+}
+
+priv fn peek(p: Parser) -> Option<u32> {
+    if p.pos < p.chars.len() {
+        return .Some(p.chars[p.pos])
+    }
+    .None
+}
+
+priv fn take(mut p: Parser) -> Option<u32> {
+    if p.pos < p.chars.len() {
+        let c = p.chars[p.pos]
+        p.pos += 1
+        return .Some(c)
+    }
+    .None
+}
+
+priv fn hex_val(c: u32) -> Option<u32> {
+    if c >= 48 && c <= 57 {
+        return .Some(c - 48)
+    }
+    if c >= 65 && c <= 70 {
+        return .Some(c - 55)
+    }
+    if c >= 97 && c <= 102 {
+        return .Some(c - 87)
+    }
+    .None
+}
+
+priv fn hex_escape(mut p: Parser, count: u64) -> u32 fails { InvalidPattern } {
+    let value: u32 = 0
+    loop (i: u64 = 0) {
+        if i >= count {
+            break
+        }
+        let c = match take(mut p) {
+            .Some(x) => x,
+            .None => fail InvalidPattern { message: "truncated hex escape" },
+        }
+        let d = match hex_val(c) {
+            .Some(x) => x,
+            .None => fail InvalidPattern { message: "bad hex escape" },
+        }
+        value = value * 16 + d
+        continue(i + 1)
+    }
+    value
+}
+
+priv fn digit_ranges() -> Vec<(u32, u32)> {
+    [(48, 57)]
+}
+
+priv fn word_ranges() -> Vec<(u32, u32)> {
+    [(48, 57), (65, 90), (95, 95), (97, 122)]
+}
+
+priv fn space_ranges() -> Vec<(u32, u32)> {
+    [(9, 13), (32, 32)]
+}
+
+priv fn escaped(mut p: Parser) -> Ast fails { InvalidPattern } {
+    let c = match take(mut p) {
+        .Some(x) => x,
+        .None => fail InvalidPattern { message: "trailing backslash" },
+    }
+    if c == 100 {
+        return Ast.Class { negated: false, ranges: digit_ranges() }
+    }
+    if c == 68 {
+        return Ast.Class { negated: true, ranges: digit_ranges() }
+    }
+    if c == 119 {
+        return Ast.Class { negated: false, ranges: word_ranges() }
+    }
+    if c == 87 {
+        return Ast.Class { negated: true, ranges: word_ranges() }
+    }
+    if c == 115 {
+        return Ast.Class { negated: false, ranges: space_ranges() }
+    }
+    if c == 83 {
+        return Ast.Class { negated: true, ranges: space_ranges() }
+    }
+    if c == 117 {
+        return Ast.Char { c: hex_escape(mut p, 4)? }
+    }
+    if c == 120 {
+        return Ast.Char { c: hex_escape(mut p, 2)? }
+    }
+    if c == 110 {
+        return Ast.Char { c: 10 }
+    }
+    if c == 114 {
+        return Ast.Char { c: 13 }
+    }
+    if c == 116 {
+        return Ast.Char { c: 9 }
+    }
+    if c == 102 {
+        return Ast.Char { c: 12 }
+    }
+    if c == 118 {
+        return Ast.Char { c: 11 }
+    }
+    Ast.Char { c }
+}
+
+// Returns the code point for a class atom; class shorthands are expanded separately.
+priv fn class_atom(mut p: Parser) -> (u32, bool) fails { InvalidPattern } {
+    let c = match take(mut p) {
+        .Some(x) => x,
+        .None => fail InvalidPattern { message: "unterminated class" },
+    }
+    if c != 92 {
+        return (c, false)
+    }
+    let esc = escaped(mut p)?
+    match esc {
+        Ast.Char { c: v } => (v, false),
+        Ast.Class { .. } => (0, true),
+        _ => fail InvalidPattern { message: "bad class escape" },
+    }
+}
+
+priv fn parse_class(mut p: Parser) -> Ast fails { InvalidPattern } {
+    let negated = false
+    if peek(p) is .Some(94) {
+        negated = true
+        p.pos += 1
+    }
+    let ranges: Vec<(u32, u32)> = []
+    loop {
+        let c = match peek(p) {
+            .Some(x) => x,
+            .None => fail InvalidPattern { message: "unterminated class" },
+        }
+        if c == 93 && !ranges.is_empty() {
+            p.pos += 1
+            break
+        }
+        let (lo, shorthand) = class_atom(mut p)?
+        if shorthand {
+            continue()
+        }
+        if peek(p) is .Some(45) && p.pos + 1 < p.chars.len() && p.chars[p.pos + 1] != 93 {
+            p.pos += 1
+            let (hi, _) = class_atom(mut p)?
+            if hi < lo {
+                fail InvalidPattern { message: "reversed class range" }
+            }
+            ranges.push((lo, hi))
+        } else {
+            ranges.push((lo, lo))
+        }
+        continue()
+    }
+    Ast.Class { negated, ranges }
+}
+
+priv fn parse_atom(mut p: Parser) -> Ast fails { InvalidPattern } {
+    let c = match take(mut p) {
+        .Some(x) => x,
+        .None => fail InvalidPattern { message: "unexpected end" },
+    }
+    if c == 94 {
+        return Ast.AssertStart
+    }
+    if c == 36 {
+        return Ast.AssertEnd
+    }
+    if c == 46 {
+        return Ast.Any
+    }
+    if c == 91 {
+        return parse_class(mut p)?
+    }
+    if c == 92 {
+        return escaped(mut p)?
+    }
+    if c == 40 {
+        if peek(p) is .Some(63) && p.pos + 1 < p.chars.len() && p.chars[p.pos + 1] == 58 {
+            p.pos += 2
+        }
+        let inner = parse_alt(mut p)?
+        if peek(p) is .Some(41) {
+            p.pos += 1
+            return inner
+        }
+        fail InvalidPattern { message: "unclosed group" }
+    }
+    Ast.Char { c }
+}
+
+priv fn parse_number(mut p: Parser) -> u64 fails { InvalidPattern } {
+    let n: u64 = 0
+    let digits: u64 = 0
+    loop {
+        match peek(p) {
+            .Some(c) if c >= 48 && c <= 57 => {
+                n = n * 10 + (c - 48).to_u64()
+                digits += 1
+                p.pos += 1
+            }
+            _ => break,
+        }
+        if digits > 6 {
+            fail InvalidPattern { message: "quantifier too large" }
+        }
+        continue()
+    }
+    if digits == 0 {
+        fail InvalidPattern { message: "missing quantifier bound" }
+    }
+    n
+}
+
+priv fn parse_quantified(mut p: Parser) -> Ast fails { InvalidPattern } {
+    let atom = parse_atom(mut p)?
+    let q = peek(p)
+    let min: u64 = 0
+    let max: Option<u64> = .None
+    if q is .Some(42) {
+        min = 0
+        max = .None
+        p.pos += 1
+    } else if q is .Some(43) {
+        min = 1
+        max = .None
+        p.pos += 1
+    } else if q is .Some(63) {
+        min = 0
+        max = .Some(1)
+        p.pos += 1
+    } else if q is .Some(123) {
+        p.pos += 1
+        min = parse_number(mut p)?
+        max = .Some(min)
+        if peek(p) is .Some(44) {
+            p.pos += 1
+            if peek(p) is .Some(125) {
+                max = .None
+            } else {
+                max = .Some(parse_number(mut p)?)
+            }
+        }
+        if peek(p) is .Some(125) {
+            p.pos += 1
+        } else {
+            fail InvalidPattern { message: "unclosed quantifier" }
+        }
+        if max is .Some(m) && m < min {
+            fail InvalidPattern { message: "reversed quantifier" }
+        }
+    } else {
+        return atom
+    }
+    let greedy = true
+    if peek(p) is .Some(63) {
+        greedy = false
+        p.pos += 1
+    }
+    Ast.Repeat { inner: [atom], min, max, greedy }
+}
+
+priv fn parse_concat(mut p: Parser) -> Ast fails { InvalidPattern } {
+    let items: Vec<Ast> = []
+    loop {
+        match peek(p) {
+            .None => break,
+            .Some(41) => break,
+            .Some(124) => break,
+            _ => (),
+        }
+        items.push(parse_quantified(mut p)?)
+        continue()
+    }
+    Ast.Concat { items }
+}
+
+priv fn parse_alt(mut p: Parser) -> Ast fails { InvalidPattern } {
+    let branches: Vec<Ast> = []
+    loop {
+        branches.push(parse_concat(mut p)?)
+        if peek(p) is .Some(124) {
+            p.pos += 1
+            continue()
+        }
+        break
+    }
+    if branches.len() == 1 {
+        return branches[0].clone()
+    }
+    Ast.Alt { branches }
+}
+
+priv fn emit(move ast: Ast, mut out: Vec<Inst>) {
+    match ast {
+        Ast.Empty => (),
+        Ast.Char { c } => out.push(Inst.Char { c }),
+        Ast.Any => out.push(Inst.Any),
+        Ast.Class { negated, ranges } => out.push(Inst.Class { negated, ranges }),
+        Ast.AssertStart => out.push(Inst.AssertStart),
+        Ast.AssertEnd => out.push(Inst.AssertEnd),
+        Ast.Concat { items } => for item in items {
+            emit(item.clone(), mut out)
+            continue()
+        },
+        Ast.Alt { branches } => {
+            let jumps: Vec<u64> = []
+            loop (i: u64 = 0) {
+                if i + 1 >= branches.len() {
+                    break
+                }
+                let split_pc = out.len()
+                out.push(Inst.Split { a: split_pc + 1, b: split_pc + 1 })
+                emit(branches[i].clone(), mut out)
+                let jmp_pc = out.len()
+                out.push(Inst.Jump { target: jmp_pc + 1 })
+                jumps.push(jmp_pc)
+                continue(i + 1)
+            }
+            let last = branches.len() - 1
+            emit(branches[last].clone(), mut out)
+            let end = out.len()
+            for j in jumps {
+                out[j] = Inst.Jump { target: end }
+                continue()
+            }
+        }
+        Ast.Repeat { inner, min, max, greedy } => {
+            let body = inner[0].clone()
+            loop (i: u64 = 0) {
+                if i >= min {
+                    break
+                }
+                emit(body.clone(), mut out)
+                continue(i + 1)
+            }
+            match max {
+                .Some(limit) => loop (i: u64 = min) {
+                    if i >= limit {
+                        break
+                    }
+                    let split_pc = out.len()
+                    out.push(Inst.Split { a: split_pc + 1, b: split_pc + 1 })
+                    emit(body.clone(), mut out)
+                    if greedy {
+                        out[split_pc] = Inst.Split { a: split_pc + 1, b: out.len() }
+                    } else {
+                        out[split_pc] = Inst.Split { a: out.len(), b: split_pc + 1 }
+                    }
+                    continue(i + 1)
+                },
+                .None => {
+                    let loop_pc = out.len()
+                    out.push(Inst.Split { a: loop_pc + 1, b: loop_pc + 1 })
+                    emit(body, mut out)
+                    out.push(Inst.Jump { target: loop_pc })
+                    if greedy {
+                        out[loop_pc] = Inst.Split { a: loop_pc + 1, b: out.len() }
+                    } else {
+                        out[loop_pc] = Inst.Split { a: out.len(), b: loop_pc + 1 }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn in_ranges(ranges: Vec<(u32, u32)>, c: u32) -> bool {
+    for r in ranges {
+        if c >= r.0 && c <= r.1 {
+            return true
+        }
+        continue()
+    }
+    false
+}
+
+priv fn exec(insts: Vec<Inst>, chars: [u32], start: u64) -> bool {
+    let stack: Vec<(u64, u64)> = [(0, start)]
+    let seen: Vec<(u64, u64)> = []
+    loop {
+        if stack.is_empty() {
+            break false
+        }
+        let state = stack.pop() ?? (0, 0)
+        if seen.contains(state) {
+            continue()
+        }
+        seen.push(state)
+        let pc = state.0
+        let pos = state.1
+        if pc >= insts.len() {
+            continue()
+        }
+        match insts[pc] {
+            Inst.Char { c } => {
+                if pos < chars.len() && chars[pos] == c {
+                    stack.push((pc + 1, pos + 1))
+                }
+            }
+            Inst.Any => {
+                if pos < chars.len() && chars[pos] != 10 {
+                    stack.push((pc + 1, pos + 1))
+                }
+            }
+            Inst.Class { negated, ranges } => {
+                if pos < chars.len() {
+                    let hit = in_ranges(ranges, chars[pos])
+                    if (negated && !hit) || (!negated && hit) {
+                        stack.push((pc + 1, pos + 1))
+                    }
+                }
+            }
+            Inst.AssertStart => if pos == 0 {
+                stack.push((pc + 1, pos))
+            },
+            Inst.AssertEnd => if pos == chars.len() {
+                stack.push((pc + 1, pos))
+            },
+            Inst.Split { a, b } => {
+                stack.push((b, pos))
+                stack.push((a, pos))
+            }
+            Inst.Jump { target } => stack.push((target, pos)),
+            Inst.Match => break true,
+        }
+        continue()
+    }
+}

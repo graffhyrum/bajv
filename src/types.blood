@@ -179,7 +179,9 @@ pub struct ErrorObject {
     pub params: std.json.Value = empty_params()
     pub message: Option<str> = .None
     pub schema: Option<std.json.Value> = .None
+    pub parentSchema: Option<std.json.Value> = .None
     pub data: Option<std.json.Value> = .None
+    pub propertyName: Option<str> = .None
 }
 
 pub fn ErrorObject.new(
@@ -217,9 +219,15 @@ pub fn error_to_json(e: ErrorObject, options: Options) -> std.json.Value {
         if e.schema is .Some(s) {
             out.push("schema", s)
         }
+        if e.parentSchema is .Some(s) {
+            out.push("parentSchema", s)
+        }
         if e.data is .Some(d) {
             out.push("data", d)
         }
+    }
+    if e.propertyName is .Some(n) {
+        out.push("propertyName", std.json.Value.Str { value: n.clone() })
     }
     out.finish()
 }

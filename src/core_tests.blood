@@ -287,3 +287,113 @@ test "registered formats and schemas" {
     assert ajv.formats.contains("date-time")
     assert ajv.root_schemas.contains("http://example.com/s")
 }
+
+test "pattern and patternProperties error shapes" {
+    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"pattern":"^a+$"}"#)?)?
+    assert !bajv.core.validate(mut v, std.json.Value.parse(r#""bb""#)?)
+    assert v.errors[0].keyword == "pattern"
+    assert v.errors[0].schemaPath == "#/pattern"
+    assert v.errors[0].params.encode() == r#"{"pattern":"^a+$"}"#
+    assert v.errors[0].message == .Some(r#"must match pattern "^a+$""#)
+    let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"patternProperties":{"^f": {"type":"integer"}}}"#)?)?
+    assert !bajv.core.validate(mut v, std.json.Value.parse(r#"{"foo":"x"}"#)?)
+    assert v.errors[0].instancePath == "/foo"
+    assert v.errors[0].schemaPath == "#/patternProperties/%5Ef/type"
+}
+
+test "items tuple and additionalItems" {
+    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let v = bajv.core.compile(
+    ajv,
+    std.json.Value.parse(r#"{"items":[{"type":"integer"}],"additionalItems":false}"#)?,
+    )?
+    assert !bajv.core.validate(mut v, std.json.Value.parse("[1,\"x\"]")?)
+    assert v.errors[0].keyword == "additionalItems"
+    assert v.errors[0].schemaPath == "#/additionalItems"
+    assert v.errors[0].params.encode() == r#"{"limit":1}"#
+    let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"items":{"type":"integer"}}"#)?)?
+    assert !bajv.core.validate(mut v, std.json.Value.parse("[1,\"x\"]")?)
+    assert v.errors[0].instancePath == "/1"
+    assert v.errors[0].schemaPath == "#/items/type"
+}
+
+test "allOf anyOf oneOf not error shapes" {
+    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let v = bajv.core.compile(
+    ajv,
+    std.json.Value.parse(r#"{"allOf":[{"required":["a"]},{"required":["b"]}]}"#)?,
+    )?
+    assert !bajv.core.validate(mut v, std.json.Value.parse("{}")?)
+    assert v.errors[0].keyword == "required"
+    assert v.errors[0].schemaPath == "#/allOf/0/required"
+    let v = bajv.core.compile(
+    ajv,
+    std.json.Value.parse(r#"{"anyOf":[{"type":"integer"},{"minimum":2}]}"#)?,
+    )?
+    assert !bajv.core.validate(mut v, std.json.Value.parse("1.5")?)
+    assert v.errors.len() == 3
+    assert v.errors[2].keyword == "anyOf"
+    assert v.errors[2].params.encode() == "{}"
+    let v = bajv.core.compile(
+    ajv,
+    std.json.Value.parse(r#"{"oneOf":[{"minimum":1},{"minimum":0}]}"#)?,
+    )?
+    assert !bajv.core.validate(mut v, std.json.Value.parse("2")?)
+    assert v.errors[0].keyword == "oneOf"
+    assert v.errors[0].params.encode() == r#"{"passingSchemas":[0,1]}"#
+    let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"not":{"type":"string"}}"#)?)?
+    assert !bajv.core.validate(mut v, std.json.Value.parse(r#""x""#)?)
+    assert v.errors[0].keyword == "not"
+    assert v.errors[0].message == .Some("must NOT be valid")
+}
+
+test "if then else dependencies propertyNames" {
+    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let v = bajv.core.compile(
+    ajv,
+    std.json.Value.parse(r#"{"if":{"properties":{"a":{"const":1}}},"then":{"required":["b"]},"else":{"required":["c"]}}"#)?,
+    )?
+    assert !bajv.core.validate(mut v, std.json.Value.parse(r#"{"a":1}"#)?)
+    assert v.errors[0].schemaPath == "#/then/required"
+    let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"dependencies":{"a":["b","c"]}}"#)?)?
+    assert !bajv.core.validate(mut v, std.json.Value.parse(r#"{"a":1}"#)?)
+    assert v.errors[0].keyword == "dependencies"
+    assert v.errors[0].params.encode() == r#"{"property":"a","missingProperty":"b","depsCount":2,"deps":"b, c"}"#
+    let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"propertyNames":{"maxLength":2}}"#)?)?
+    assert !bajv.core.validate(mut v, std.json.Value.parse(r#"{"abc":1}"#)?)
+    assert v.errors.len() == 2
+    assert v.errors[0].propertyName == .Some("abc")
+    assert v.errors[1].keyword == "propertyNames"
+    assert v.errors[1].params.encode() == r#"{"propertyName":"abc"}"#
+}
+
+test "contains uniqueItems multipleOf" {
+    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"contains":{"type":"integer"}}"#)?)?
+    assert !bajv.core.validate(mut v, std.json.Value.parse(r#"["a","b"]"#)?)
+    assert v.errors[0].keyword == "contains"
+    assert v.errors[0].params.encode() == r#"{"minContains":1}"#
+    let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"uniqueItems":true}"#)?)?
+    assert !bajv.core.validate(mut v, std.json.Value.parse("[1,2,1]")?)
+    assert v.errors[0].keyword == "uniqueItems"
+    assert v.errors[0].params.encode() == r#"{"i":2,"j":0}"#
+    let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"multipleOf":0.0001}"#)?)?
+    assert bajv.core.validate(mut v, std.json.Value.parse("0.0075")?)
+    assert !bajv.core.validate(mut v, std.json.Value.parse("0.00751")?)
+    assert v.errors[0].keyword == "multipleOf"
+    assert v.errors[0].message == .Some("must be multiple of 0.0001")
+}
+
+test "exclusive numeric bounds and allErrors composite" {
+    let opts = bajv.types.Options { all_errors: true, ..bajv.types.default_options() }
+    let ajv = bajv.core.new_ajv(opts)
+    let v = bajv.core.compile(
+    ajv,
+    std.json.Value.parse(r#"{"exclusiveMinimum":3,"exclusiveMaximum":2}"#)?,
+    )?
+    assert !bajv.core.validate(mut v, std.json.Value.parse("2.5")?)
+    assert v.errors.len() == 2
+    assert v.errors[0].keyword == "exclusiveMaximum"
+    assert v.errors[1].keyword == "exclusiveMinimum"
+}

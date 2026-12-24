@@ -29,7 +29,7 @@ move schema: std.json.Value
 pub struct Validator {
     pub root: std.json.Value
     pub options: bajv.types.Options
-    pub plan: bajv.plan.Node
+    pub plan: bajv.plan.Plan
     pub errors: Vec<bajv.types.ErrorObject>
 }
 
