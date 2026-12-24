@@ -1,0 +1,13 @@
+{
+  "languages": {
+    "Blood": {
+      "format_on_save": "on",
+      "formatter": {
+        "external": {
+          "command": "/home/graff/projects/bajv/.githooks/bajv-fmt",
+          "arguments": ["--stdin"]
+        }
+      }
+    }
+  }
+}

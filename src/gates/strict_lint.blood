@@ -1,0 +1,51 @@
+namespace bajv.gates.strict_lint
+
+// Every Blood lint finding (error, warning, advice, dead code) is a hard error.
+pub fn violations(text: str) -> u64 fails { std.json.Bad } {
+    let c = std.json.Cursor.new(std.bytes.of_str(text))
+    let bad: u64 = 0
+    bad += c.u64_or("count", 0)?
+    bad += c.u64_or("warnings", 0)?
+    bad += c.u64_or("advice", 0)?
+
+    let diag = c.field("diagnostics")?
+    if diag.kind()? is std.json.Kind.Array {
+        if diag.next_elem()?.is_some() {
+            bad += 1
+        }
+    } else {
+        bad += 1
+    }
+
+    let dead = c.field("dead")?
+    bad += dead.u64_or("dead_count", 0)?
+    bad += dead.u64_or("test_only_count", 0)?
+    bad
+}
+
+pub fn check_json(text: str) -> u8 needs { std.sys.Stdio } {
+    let bad = try {
+        violations(text)?
+    } catch {
+        std.json.Bad { .. } => 1
+    }
+    if bad == 0 {
+        return 0
+    }
+    let _ = bajv.gates.util.errmsg("strict_lint: ${bad} finding(s); all rules are errors (no warnings):\n${text}")
+    1
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    check_json(bajv.gates.util.read_stdin())
+}
+
+test "strict_lint accepts clean json" {
+    let clean = "{\"count\":0,\"warnings\":0,\"advice\":0,\"findings\":[],\"diagnostics\":[],\"dead\":{\"dead_count\":0,\"test_only_count\":0}}"
+    assert violations(clean)? == 0
+}
+
+test "strict_lint rejects warnings and dead code" {
+    let dirty = "{\"count\":1,\"warnings\":1,\"advice\":0,\"findings\":[{\"rule\":\"x\"}],\"diagnostics\":[{\"code\":\"x\"}],\"dead\":{\"dead_count\":2,\"test_only_count\":1}}"
+    assert violations(dirty)? == 6
+}

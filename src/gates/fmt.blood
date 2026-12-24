@@ -1,0 +1,307 @@
+namespace bajv.gates.fmt
+
+// Formats canonical Blood whitespace without rewriting tokens.
+pub fn format_text(text: str) -> str {
+    let lines = text.split("\n")
+    let out: Vec<str> = []
+    let mut_depth: u64 = 0
+    let blank_run: u64 = 0
+    let in_multiline: bool = false
+    let multi_closer: str = ""
+
+    for raw in lines {
+        let started_in_multiline = in_multiline
+        if in_multiline {
+            if raw.contains(multi_closer) {
+                in_multiline = false
+                multi_closer = ""
+            }
+            out.push(raw.clone())
+            continue()
+        }
+
+        let mut_depth_at_start = mut_depth
+        let n = raw.len()
+        let b = std.bytes.Bytes.new()
+        let state: u8 = 0 // 0 normal, 1 comment, 2 string, 3 char, 4 raw, 5 triple
+        let interp: u64 = 0
+        let last_semi: u64 = std.u64.MAX
+        let i: u64 = 0
+
+        loop {
+            if i >= n {
+                break
+            }
+            let c = raw.byte(i)
+            let next: u8 = if i + 1 < n { raw.byte(i + 1) } else { 0 }
+            let next2: u8 = if i + 2 < n { raw.byte(i + 2) } else { 0 }
+
+            if state == 0 {
+                if c == 47 && next == 47 {
+                    b.push_str("//")
+                    i += 2
+                    state = 1
+                    continue()
+                }
+                if c == 34 {
+                    if next == 34 && next2 == 34 {
+                        b.push_str("\"\"\"")
+                        i += 3
+                        state = 5
+                        multi_closer = "\"\"\""
+                        continue()
+                    }
+                    b.push_byte(c)
+                    interp = 0
+                    i += 1
+                    state = 2
+                    continue()
+                }
+                if c == 39 {
+                    b.push_byte(c)
+                    i += 1
+                    state = 3
+                    continue()
+                }
+                if c == 114 {
+                    let h: u64 = 0
+                    let p = i + 1
+                    loop {
+                        if p + h >= n {
+                            break
+                        }
+                        if raw.byte(p + h) == 35 {
+                            h += 1
+                            continue()
+                        }
+                        break
+                    }
+                    if p + h < n && raw.byte(p + h) == 34 {
+                        b.push_str_range(raw, i, h + 2)
+                        i = p + h + 1
+                        let closer = "\""
+                        let k: u64 = 0
+                        loop {
+                            if k >= h {
+                                break
+                            }
+                            closer.push("#")
+                            k += 1
+                            continue()
+                        }
+                        multi_closer = closer
+                        state = 4
+                        continue()
+                    }
+                }
+                if c == 123 {
+                    mut_depth += 1
+                } else if c == 125 {
+                    if mut_depth > 0 {
+                        mut_depth -= 1
+                    }
+                } else if c == 59 {
+                    last_semi = b.len()
+                }
+                b.push_byte(c)
+                i += 1
+                continue()
+            }
+
+            if state == 1 {
+                b.push_byte(c)
+                i += 1
+                continue()
+            }
+
+            if state == 2 {
+                if c == 92 && next != 0 {
+                    b.push_byte(c)
+                    b.push_byte(next)
+                    i += 2
+                    continue()
+                }
+                if c == 36 && next == 123 {
+                    b.push_byte(36)
+                    b.push_byte(123)
+                    interp += 1
+                    i += 2
+                    continue()
+                }
+                if c == 125 && interp > 0 {
+                    interp -= 1
+                    b.push_byte(c)
+                    i += 1
+                    continue()
+                }
+                if c == 34 && interp == 0 {
+                    state = 0
+                }
+                b.push_byte(c)
+                i += 1
+                continue()
+            }
+
+            if state == 3 {
+                if c == 92 && next != 0 {
+                    b.push_byte(c)
+                    b.push_byte(next)
+                    i += 2
+                    continue()
+                }
+                if c == 39 {
+                    state = 0
+                }
+                b.push_byte(c)
+                i += 1
+                continue()
+            }
+
+            if state == 4 {
+                if std.text.matches_at(raw, i, multi_closer) {
+                    b.push_bytes(multi_closer)
+                    i += multi_closer.len()
+                    state = 0
+                    continue()
+                }
+                b.push_byte(c)
+                i += 1
+                continue()
+            }
+
+            // state == 5: triple quoted string
+            if std.text.matches_at(raw, i, multi_closer) {
+                b.push_str(multi_closer)
+                i += 3
+                state = 0
+                multi_closer = ""
+                continue()
+            }
+            b.push_byte(c)
+            i += 1
+            continue()
+        }
+
+        if state == 1 || state == 0 {
+            if started_in_multiline {
+                out.push(raw.clone())
+                blank_run = 0
+                continue()
+            }
+            let s = b.into_str_lossy()
+            s = s.trim_end()
+            if state == 0 && s.len() > 0 && s.byte(s.len() - 1) == 59 {
+                if last_semi == s.len() - 1 {
+                    s = s[0..s.len() - 1].trim_end()
+                }
+            }
+            let content = s.trim_start()
+            if content.is_empty() {
+                blank_run += 1
+            } else {
+                if out.len() > 0 && blank_run > 0 {
+                    out.push("")
+                }
+                blank_run = 0
+                let line_depth = if content.byte(0) == 125 && mut_depth_at_start > 0 {
+                    mut_depth_at_start - 1
+                } else {
+                    mut_depth_at_start
+                }
+                let prefix = std.text.repeat("    ", line_depth)
+                let line = prefix
+                line.push(content)
+                out.push(line)
+            }
+            if state == 1 {
+                state = 0
+            }
+        } else {
+            out.push(raw.clone())
+            if state == 5 || state == 4 {
+                in_multiline = true
+            }
+        }
+    }
+
+    while out.len() > 0 && out[out.len() - 1].is_empty() {
+        let _ = out.pop() ?? ""
+    }
+    if out.is_empty() {
+        return ""
+    }
+    let joined = std.text.join(out, "\n")
+    let final_text = joined
+    final_text.push("\n")
+    final_text
+}
+
+pub fn check_files(files: Vec<str>, write: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    let changed: u64 = 0
+    for path in files {
+        let src = try {
+            std.sys.Fs.read_text(path)?
+        } catch {
+            std.sys.IoError { .. } => return 1,
+            std.Malformed { .. } => return 1,
+        }
+        let formatted = format_text(src)
+        if formatted != src {
+            changed += 1
+            if write {
+                try {
+                    std.sys.write_text(path, formatted)?
+                } catch {
+                    std.sys.IoError { .. } => return 1
+                }
+            } else {
+                let _ = bajv.gates.util.errmsg("needs formatting: ${path}")
+            }
+        }
+        continue()
+    }
+    0
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } {
+    let args = std.os.args()
+    if args.len() > 0 && args[0] == "--stdin" {
+        let src = bajv.gates.util.read_stdin()
+        let _ = bajv.gates.util.emit(format_text(src))
+        return 0
+    }
+    let write: bool = false
+    let files: Vec<str> = []
+    for a in args {
+        if a == "--write" {
+            write = true
+        } else if a != "--check" {
+            files.push(a.clone())
+        }
+        continue()
+    }
+    check_files(files, write)
+}
+
+test "format_text indents and omits trailing semicolons" {
+    let src = "namespace bajv\npub fn  f( x:i64 )->i64{\nreturn x+1 ;\n}\n"
+    let want = "namespace bajv\npub fn  f( x:i64 )->i64{\n    return x+1\n}\n"
+    assert format_text(src) == want
+    assert format_text(want) == want
+}
+
+test "format_text preserves literals and comments" {
+    let src = r##"namespace bajv
+// ; }
+pub fn f() {
+    let s = "a ; { \"q\" } ${x}"
+    let r = r#"raw ; }"#
+}
+"##
+    assert format_text(src) == src
+}
+
+test "format_text keeps multiline literal content verbatim" {
+    let src = "namespace bajv\npub fn f() {\n    let s = \"\"\"\n  keep  spacing\n\"\"\"\n}\n"
+    assert format_text(src) == src
+}

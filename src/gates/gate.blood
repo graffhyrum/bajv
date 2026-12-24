@@ -1,0 +1,161 @@
+namespace bajv.gates.gate
+
+pub fn blood_bin() -> str needs { std.sys.Env } {
+    match std.sys.Env.var_non_empty("BLOOD") {
+        .Some(p) => p,
+        .None => match std.sys.Env.var_non_empty("HOME") {
+            .Some(home) => "${home}/.blood/bin/blood",
+            .None => "blood",
+        },
+    }
+}
+
+pub fn tracked_blood_files() -> Vec<str> needs { std.sys.Process } {
+    let r = bajv.gates.util.run("git", ["--no-pager", "ls-files", "*.blood"])
+    let files: Vec<str> = []
+    for line in r.out.split("\n") {
+        let t = line.trim()
+        if !t.is_empty() {
+            files.push(t.clone())
+        }
+        continue()
+    }
+    files
+}
+
+priv fn config_ok(text: str) -> bool fails { std.json.Bad } {
+    let c = std.json.Cursor.new(std.bytes.of_str(text))
+    if !c.bool_or("lexicon", false)? {
+        return false
+    }
+    let allow = c.field("allow")?
+    if !(allow.kind()? is std.json.Kind.Array) {
+        return false
+    }
+    allow.next_elem()?.is_none()
+}
+
+pub fn check_lint_config() -> bool needs { std.sys.Fs } {
+    let text = try {
+        std.sys.Fs.read_text("blood-lint.json")?
+    } catch {
+        std.sys.IoError { .. } => return false,
+        std.Malformed { .. } => return false,
+    }
+    try {
+        config_ok(text)?
+    } catch {
+        std.json.Bad { .. } => false
+    }
+}
+
+pub fn build_hook_binaries(blood: str) -> bool needs { std.sys.Process, std.sys.Stdio } {
+    let entries = [
+    "bajv.gates.fmt.main",
+    "bajv.gates.strict_lint.main",
+    "bajv.gates.gate.main",
+    "bajv.gates.hooks.pre_commit.main",
+    "bajv.gates.hooks.pre_bash.main",
+    "bajv.gates.hooks.on_edit.main",
+    "bajv.gates.hooks.on_stop.main",
+    ]
+    let paths = [
+    ".githooks/bajv-fmt",
+    ".githooks/bajv-strict-lint",
+    ".githooks/bajv-gate",
+    ".githooks/pre-commit",
+    ".githooks/bajv-pre-bash",
+    ".githooks/bajv-on-edit",
+    ".githooks/bajv-on-stop",
+    ]
+    for i in 0..entries.len() {
+        let ok = bajv.gates.util.run_or_log(blood, ["build", entries[i].clone(), "-o", paths[i].clone()])
+        if !ok {
+            return false
+        }
+        continue()
+    }
+    let diff = bajv.gates.util.run("git", ["--no-pager", "diff", "--name-only", "--", ".githooks"])
+    if !diff.out.trim().is_empty() {
+        let _ = bajv.gates.util.errmsg("hook binaries changed; git add .githooks and re-commit")
+        return false
+    }
+    true
+}
+
+pub fn run() -> u8 needs {
+    std.sys.Process,
+    std.sys.Fs,
+    std.sys.Stdio,
+    std.sys.Env
+} {
+    let blood = blood_bin()
+    if !check_lint_config() {
+        let _ = bajv.gates.util.errmsg("blood-lint.json must enable lexicon with allow: []")
+        return 1
+    }
+
+    let _ = bajv.gates.util.emit("==> quality gate: canonical format\n")
+    if bajv.gates.fmt.check_files(tracked_blood_files(), false) != 0 {
+        let _ = bajv.gates.util.errmsg("format .blood files with bajv.gates.fmt --write")
+        return 1
+    }
+
+    let _ = bajv.gates.util.emit("==> quality gate: blood check --all-errors\n")
+    if !bajv.gates.util.run_or_log(blood, ["check", "--all-errors"]) {
+        return 1
+    }
+
+    let _ = bajv.gates.util.emit("==> quality gate: strict lint (all findings are errors)\n")
+    let lint = bajv.gates.util.run(blood, ["lint", "--dead", "--all-errors", "--json"])
+    let lint_ok = bajv.gates.strict_lint.check_json(lint.out)
+    if !lint.ok || lint_ok != 0 {
+        if !lint.err.trim().is_empty() {
+            let _ = bajv.gates.util.errmsg(lint.err)
+        }
+        return 1
+    }
+
+    let _ = bajv.gates.util.emit("==> quality gate: blood test --all-reaching\n")
+    if !bajv.gates.util.run_or_log(blood, ["test", "--all-reaching"]) {
+        return 1
+    }
+
+    let _ = bajv.gates.util.emit("==> quality gate: blood build\n")
+    if !bajv.gates.util.run_or_log(blood, ["build"]) {
+        return 1
+    }
+
+    let _ = bajv.gates.util.emit("==> quality gate: hook binaries\n")
+    if !build_hook_binaries(blood) {
+        return 1
+    }
+
+    let _ = bajv.gates.util.emit("==> quality gate: tracker hygiene\n")
+    if !bajv.gates.util.run_or_log("br", ["sync", "--flush-only"]) {
+        return 1
+    }
+    let jsonl = bajv.gates.util.run("git", ["--no-pager", "diff", "--name-only", "--", ".beads/issues.jsonl"])
+    if !jsonl.out.trim().is_empty() {
+        let _ = bajv.gates.util.errmsg("stage .beads/issues.jsonl (br sync --flush-only) and re-commit")
+        return 1
+    }
+    if !bajv.gates.util.run_or_log("br", ["doctor"]) {
+        return 1
+    }
+    if !bajv.gates.util.run_or_log("br", ["dep", "cycles"]) {
+        return 1
+    }
+
+    let _ = bajv.gates.util.emit("==> quality gate: OK\n")
+    0
+}
+
+pub fn main() -> u8 needs {
+    std.sys.Process,
+    std.sys.Fs,
+    std.sys.Stdio,
+    std.sys.Env
+} {
+    run()
+}
