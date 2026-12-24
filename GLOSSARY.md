@@ -15,3 +15,5 @@
 **Validation error** — A structured report of one failed constraint, identifying where in the Instance and Schema it occurred and what was expected.
 
 **Meta-schema** — A Schema that describes valid Schemas for a Dialect.
+
+**Drop-in replacement** — A library that existing callers can use in place of another library without changing their code or observable behavior.
