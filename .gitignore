@@ -1,4 +1,5 @@
 .blood/
+.opencode/
 /ajv/
 *.exe
 *.dll
