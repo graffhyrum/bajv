@@ -1,6 +1,46 @@
 namespace bajv.runtime.equal
 
+priv fn last_for(keys: buf<str>, values: buf<std.json.Value>, key: str) -> std.json.Value {
+    let found = std.json.Value.Null
+    loop (i: u64 = 0) {
+        if i >= keys.len() {
+            break
+        }
+        if keys[i].clone() == key {
+            found = values[i].clone()
+        }
+        continue(i + 1)
+    }
+    found
+}
+
+priv fn distinct_keys(keys: buf<str>) -> u64 {
+    let count: u64 = 0
+    loop (i: u64 = 0) {
+        if i >= keys.len() {
+            break
+        }
+        let dup = false
+        loop (j: u64 = 0) {
+            if j >= i {
+                break
+            }
+            if keys[j].clone() == keys[i].clone() {
+                dup = true
+                break
+            }
+            continue(j + 1)
+        }
+        if !dup {
+            count += 1
+        }
+        continue(i + 1)
+    }
+    count
+}
+
 // 1:1 port of ajv/lib/runtime/equal.ts (fast-deep-equal) for std.json.Value.
+// Duplicate keys follow JS JSON.parse last-wins semantics.
 // Unlike derived Value Eq, key order and number spelling do not affect equality.
 pub fn equal(move a: std.json.Value, move b: std.json.Value) -> bool {
     if a.kind() != b.kind() {
@@ -42,24 +82,40 @@ pub fn equal(move a: std.json.Value, move b: std.json.Value) -> bool {
             }
             true
         }
-        std.json.Value.Object { keys, values } => {
-            let n = keys.len()
-            if b.len() != n {
-                return false
-            }
-            loop (i: u64 = 0) {
-                if i >= n {
-                    break
-                }
-                let av = values[i].clone()
-                let bv = b.get(keys[i].clone()) ?? std.json.Value.Null
-                if !equal(av, bv) {
+        std.json.Value.Object { keys, values } => match move b {
+            std.json.Value.Object { keys: bkeys, values: bvalues } => {
+                if distinct_keys(keys) != distinct_keys(bkeys) {
                     return false
                 }
-                continue(i + 1)
+                loop (i: u64 = 0) {
+                    if i >= keys.len() {
+                        break
+                    }
+                    let dup = false
+                    loop (j: u64 = 0) {
+                        if j >= i {
+                            break
+                        }
+                        if keys[j].clone() == keys[i].clone() {
+                            dup = true
+                            break
+                        }
+                        continue(j + 1)
+                    }
+                    if !dup {
+                        let key = keys[i].clone()
+                        let av = last_for(keys, values, key)
+                        let bv = last_for(bkeys, bvalues, key)
+                        if !equal(av, bv) {
+                            return false
+                        }
+                    }
+                    continue(i + 1)
+                }
+                true
             }
-            true
-        }
+            _ => false,
+        },
     }
 }
 
@@ -95,6 +151,12 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } {
 test "equal ignores object key order and number spelling" {
     let a = std.json.Value.parse(r#"{"x":1.0,"y":[1,{"a":true}]}"#)?
     let b = std.json.Value.parse(r#"{"y":[1,{"a":true}],"x":1}"#)?
+    assert equal(a, b)
+}
+
+test "equal collapses duplicate keys like JS JSON.parse" {
+    let a = std.json.Value.parse(r#"{"x":1,"x":2}"#)?
+    let b = std.json.Value.parse(r#"{"x":2}"#)?
     assert equal(a, b)
 }
 

@@ -1,14 +1,12 @@
 namespace bajv.runtime.ucs2length
 
-// 1:1 port of ajv/lib/runtime/ucs2length.ts: UTF-16 code-unit length.
+// 1:1 port of ajv/lib/runtime/ucs2length.ts: Unicode code-point length.
+// AJV's `unicode: false` branch uses JS `.length` (UTF-16 code units) instead.
 pub fn ucs2length(s: str) -> u64 {
     let len: u64 = 0
     for c in s.chars() {
-        if c > 65535 {
-            len += 2
-        } else {
-            len += 1
-        }
+        let _ = c
+        len += 1
         continue()
     }
     len
@@ -25,8 +23,8 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
     0
 }
 
-test "ucs2length counts astral characters as two units" {
+test "ucs2length counts Unicode code points like AJV" {
     assert ucs2length("abc") == 3
-    assert ucs2length("\u{1F600}") == 2
-    assert ucs2length("a\u{1F600}b") == 4
+    assert ucs2length("\u{1F600}") == 1
+    assert ucs2length("a\u{1F600}b") == 3
 }
