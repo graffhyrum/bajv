@@ -11,3 +11,7 @@ All gate logic lives in Blood under `src/gates/`; hooks execute compiled Blood b
 - `.blood` files auto-format on edit via `.zed/settings.json` (`format_on_save`) and `.claude/settings.json` (`PostToolUse`), using `bajv.gates.fmt.main`.
 - `.githooks/pre-commit` (enabled via `core.hooksPath`) and the `Stop` hook enforce gate passage and a commit at least every ~5 changed files of completed work; `git commit --no-verify` is blocked.
 - See `QUALITY_GATES.md` for details.
+
+## Decision discipline
+
+- `[FM-005]` Never ask the human to negotiate a compatibility boundary, scope carve-out, or exception that their stated goal already settles. "100% drop-in replacement for AJV" means every AJV feature is in scope; implement JS-host-specific behavior through the npm shim + Blood cdylib bridge rather than asking for permission to omit it.
