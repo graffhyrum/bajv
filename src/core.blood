@@ -15,7 +15,7 @@ pub fn new_ajv(options: bajv.types.Options) -> Ajv {
     Ajv {
         options: options.clone(),
         root_schemas: Map.new<str, std.json.Value>(),
-        formats: Map.new<str, str>(),
+        formats: options.formats.clone(),
         keywords: [],
         errors: [],
     }
@@ -61,13 +61,63 @@ pub struct Validator {
     pub errors: Vec<bajv.types.ErrorObject>
 }
 
+priv fn dialect_from_uri(uri: str) -> Option<bajv.types.Dialect> {
+    if uri == "http://json-schema.org/draft-07/schema#" {
+        return .Some(bajv.types.Dialect.Draft7)
+    }
+    if uri == "https://json-schema.org/draft/2019-09/schema" {
+        return .Some(bajv.types.Dialect.Draft2019)
+    }
+    if uri == "https://json-schema.org/draft/2020-12/schema" {
+        return .Some(bajv.types.Dialect.Draft2020)
+    }
+    .None
+}
+
+// AJV's $schema dispatch: known meta-schemas select a dialect; custom metas
+// must be registered with add_schema, otherwise validateSchema throws.
+priv fn select_dialect(ajv: Ajv, schema: std.json.Value) -> bajv.types.Dialect fails { bajv.types.CompileError } {
+    let dialect = ajv.options.dialect
+    if !schema.is_object() {
+        return dialect
+    }
+    match schema.get_view("$$schema") {
+        .Some(v) => match v.as_str() {
+            .Some(uri) => match dialect_from_uri(uri) {
+                .Some(d) => d,
+                .None => {
+                    if ajv.root_schemas.contains(uri.clone()) {
+                        dialect
+                    } else {
+                        fail bajv.types.CompileError.InvalidSchema {
+                            message: "no schema with key or ref \"${uri}\"",
+                        }
+                    }
+                }
+            },
+            .None => fail bajv.types.CompileError.InvalidSchema {
+                message: "$$schema must be a string",
+            },
+        },
+        .None => dialect,
+    }
+}
+
 pub fn compile(
 ajv: Ajv,
 move schema: std.json.Value
 ) -> Validator fails { bajv.types.CompileError } {
     let options = ajv.options.clone()
+    options.dialect = select_dialect(ajv, schema)?
     let root = schema.clone()
-    let plan = bajv.plan.compile(move root.clone(), move schema, "#", options)?
+    let plan = bajv.plan.compile(
+    move root.clone(),
+    move schema,
+    "#",
+    options,
+    ajv.root_schemas,
+    ajv.formats,
+    )?
     Validator {
         root,
         options,

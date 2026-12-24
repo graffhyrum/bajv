@@ -397,3 +397,174 @@ test "exclusive numeric bounds and allErrors composite" {
     assert v.errors[0].keyword == "exclusiveMaximum"
     assert v.errors[1].keyword == "exclusiveMinimum"
 }
+
+test "dialect selection from $schema and unknown meta" {
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
+    let v = bajv.core.compile(
+    ajv,
+    std.json.Value.parse(
+    r##"{"$schema":"https://json-schema.org/draft/2019-09/schema","$defs":{"a":{"type":"string"}},"$ref":"#/$defs/a"}"##,
+    )?,
+    )?
+    assert !bajv.core.validate(mut v, std.json.Value.parse("1")?)
+    assert v.errors[0].schemaPath == "#/$$defs/a/type"
+    let err = try {
+        let _ = bajv.core.compile(
+        ajv,
+        std.json.Value.parse(r#"{"$schema":"https://example.com/nope","type":"string"}"#)?,
+        )?
+        ""
+    } catch {
+        bajv.types.CompileError.InvalidSchema { message } => message.clone(),
+        bajv.types.CompileError.Unsupported { .. } => "unexpected compile error",
+        bajv.types.CompileError.MissingRef { .. } => "unexpected compile error",
+        std.json.Bad { .. } => "unexpected compile error",
+    }
+    assert err == "no schema with key or ref \"https://example.com/nope\""
+}
+
+test "anchors and next vocabulary keywords" {
+    let ajv = bajv.core.new_ajv(bajv.types.Options { dialect: bajv.types.Dialect.Draft2020 })
+
+    let v = bajv.core.compile(
+    ajv,
+    std.json.Value.parse(
+    r##"{"$defs":{"pos":{"$anchor":"a","type":"integer"}},"$ref":"#a"}"##,
+    )?,
+    )?
+    assert bajv.core.validate(mut v, std.json.Value.parse("1")?)
+    assert !bajv.core.validate(mut v, std.json.Value.parse(r#""x""#)?)
+    assert v.errors[0].schemaPath == "#a/type"
+
+    let v = bajv.core.compile(
+    ajv,
+    std.json.Value.parse(r#"{"prefixItems":[{"type":"string"}],"items":false}"#)?,
+    )?
+    assert !bajv.core.validate(mut v, std.json.Value.parse(r#"["a",1]"#)?)
+    assert v.errors[0].keyword == "items"
+    assert v.errors[0].params.encode() == r#"{"limit":1}"#
+
+    let v = bajv.core.compile(
+    ajv,
+    std.json.Value.parse(r#"{"dependentRequired":{"a":["b"]}}"#)?,
+    )?
+    assert !bajv.core.validate(mut v, std.json.Value.parse(r#"{"a":1}"#)?)
+    assert v.errors[0].keyword == "dependentRequired"
+
+    let v = bajv.core.compile(
+    ajv,
+    std.json.Value.parse(r#"{"dependentSchemas":{"a":{"required":["b"]}}}"#)?,
+    )?
+    assert !bajv.core.validate(mut v, std.json.Value.parse(r#"{"a":1}"#)?)
+    assert v.errors[0].keyword == "required"
+
+    let v = bajv.core.compile(
+    ajv,
+    std.json.Value.parse(r#"{"contains":{"const":1},"minContains":2,"maxContains":2}"#)?,
+    )?
+    assert bajv.core.validate(mut v, std.json.Value.parse("[1,1]")?)
+    assert !bajv.core.validate(mut v, std.json.Value.parse("[1,2]")?)
+    assert v.errors[0].params.encode() == r#"{"minContains":2,"maxContains":2}"#
+}
+
+test "unevaluated properties and items" {
+    let ajv = bajv.core.new_ajv(bajv.types.Options { dialect: bajv.types.Dialect.Draft2020 })
+    let v = bajv.core.compile(
+    ajv,
+    std.json.Value.parse(
+    r#"{"properties":{"a":true},"unevaluatedProperties":false}"#,
+    )?,
+    )?
+    assert bajv.core.validate(mut v, std.json.Value.parse(r#"{"a":1}"#)?)
+    assert !bajv.core.validate(mut v, std.json.Value.parse(r#"{"a":1,"b":2}"#)?)
+    assert v.errors[0].keyword == "unevaluatedProperties"
+    assert v.errors[0].params.encode() == r#"{"unevaluatedProperty":"b"}"#
+    let v = bajv.core.compile(
+    ajv,
+    std.json.Value.parse(r#"{"prefixItems":[true],"unevaluatedItems":false}"#)?,
+    )?
+    assert bajv.core.validate(mut v, std.json.Value.parse("[1]")?)
+    assert !bajv.core.validate(mut v, std.json.Value.parse("[1,2]")?)
+    assert v.errors[0].keyword == "unevaluatedItems"
+    assert v.errors[0].params.encode() == r#"{"limit":1}"#
+}
+
+test "format registry supports predicate compile annotation and async" {
+    let err = try {
+        let _ = bajv.core.compile(
+        bajv.core.new_ajv(bajv.types.Options {}),
+        std.json.Value.parse(r#"{"format":"odd"}"#)?,
+        )?
+        ""
+    } catch {
+        bajv.types.CompileError.InvalidSchema { message } => message.clone(),
+        bajv.types.CompileError.Unsupported { .. } => "unexpected compile error",
+        bajv.types.CompileError.MissingRef { .. } => "unexpected compile error",
+        std.json.Bad { .. } => "unexpected compile error",
+    }
+    assert err == "unknown format \"odd\" ignored in schema at path \"#\""
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
+    let ajv = bajv.core.add_format(move ajv, "odd", r#"^[0-9]*[13579]$"#)
+    let ajv = bajv.core.add_format(move ajv, "pos", r#"{"type":"number","validate":"positive"}"#)
+    let ajv = bajv.core.add_format(move ajv, "any", "true")
+    let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"format":"odd"}"#)?)?
+    assert !bajv.core.validate(mut v, std.json.Value.parse(r#""2""#)?)
+    assert bajv.core.validate(mut v, std.json.Value.parse(r#""3""#)?)
+    let err = try {
+        let _ = bajv.core.compile(
+        bajv.core.add_format(
+        bajv.core.new_ajv(bajv.types.Options {}),
+        "slow",
+        r#"{"type":"string","async":true,"pattern":"^a$"}"#,
+        ),
+        std.json.Value.parse(r#"{"format":"slow"}"#)?,
+        )?
+        ""
+    } catch {
+        bajv.types.CompileError.InvalidSchema { message } => message.clone(),
+        bajv.types.CompileError.Unsupported { .. } => "unexpected compile error",
+        bajv.types.CompileError.MissingRef { .. } => "unexpected compile error",
+        std.json.Bad { .. } => "unexpected compile error",
+    }
+    assert err == "async format in sync schema"
+    let opts = bajv.types.options_from_json(
+    std.json.Value.parse(r#"{"formats":{"odd":"^[0-9]*[13579]$","pos":{"type":"number","validate":"positive"},"any":true}}"#)?,
+    )
+    let ajv = bajv.core.new_ajv(opts)
+    let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"format":"odd"}"#)?)?
+    assert !bajv.core.validate(mut v, std.json.Value.parse(r#""2""#)?)
+    assert v.errors[0].keyword == "format"
+    assert v.errors[0].params.encode() == r#"{"format":"odd"}"#
+    assert bajv.core.validate(mut v, std.json.Value.parse(r#""3""#)?)
+    let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"format":"pos"}"#)?)?
+    assert !bajv.core.validate(mut v, std.json.Value.parse("-1")?)
+    assert bajv.core.validate(mut v, std.json.Value.parse("2")?)
+    let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"format":"any"}"#)?)?
+    assert bajv.core.validate(mut v, std.json.Value.parse("42")?)
+}
+
+test "strict schema and strict types errors" {
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
+    let err = try {
+        let _ = bajv.core.compile(ajv, std.json.Value.parse(r#"{"unknownKeyword":1}"#)?)?
+        ""
+    } catch {
+        bajv.types.CompileError.InvalidSchema { message } => message.clone(),
+        bajv.types.CompileError.Unsupported { .. } => "unexpected compile error",
+        bajv.types.CompileError.MissingRef { .. } => "unexpected compile error",
+        std.json.Bad { .. } => "unexpected compile error",
+    }
+    assert err == "strict mode: unknown keyword: \"unknownKeyword\""
+    let opts = bajv.types.options_from_json(std.json.Value.parse(r#"{"strictTypes":true}"#)?)
+    let ajv = bajv.core.new_ajv(opts)
+    let err = try {
+        let _ = bajv.core.compile(ajv, std.json.Value.parse(r#"{"minProperties":1}"#)?)?
+        ""
+    } catch {
+        bajv.types.CompileError.InvalidSchema { message } => message.clone(),
+        bajv.types.CompileError.Unsupported { .. } => "unexpected compile error",
+        bajv.types.CompileError.MissingRef { .. } => "unexpected compile error",
+        std.json.Bad { .. } => "unexpected compile error",
+    }
+    assert err == "strict mode: missing type \"object\" for keyword \"minProperties\" at \"#\" (strictTypes)"
+}

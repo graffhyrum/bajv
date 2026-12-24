@@ -84,9 +84,25 @@ line: std.json.Value
             }
             let name = fmts.at(i) ?? std.json.Value.Null
             if name.as_str() is .Some(n) {
-                current = bajv.core.add_format(move current, n.clone(), "registered")
+                current = bajv.core.add_format(move current, n.clone(), "true")
             }
             continue(i + 1)
+        }
+    }
+    if line.get_view("formats") is .Some(fmts) {
+        match fmts {
+            std.json.Value.Object { keys, values } => loop (i: u64 = 0) {
+                if i >= keys.len() {
+                    break
+                }
+                current = bajv.core.add_format(
+                move current,
+                keys[i].clone(),
+                values[i].encode(),
+                )
+                continue(i + 1)
+            },
+            _ => (),
         }
     }
     current
@@ -133,7 +149,16 @@ priv fn run_line(line: str, mut out: std.bytes.Bytes) {
         .Some(o) => bajv.types.options_from_json(o),
         .None => bajv.types.Options {},
     }
-    let ajv = bajv.core.new_ajv(options)
+    if parsed.get_view("dialect") is .Some(v) {
+        if v.as_str() is .Some(s) {
+            if s == "2019" {
+                options.dialect = bajv.types.Dialect.Draft2019
+            } else if s == "2020" {
+                options.dialect = bajv.types.Dialect.Draft2020
+            }
+        }
+    }
+    let ajv = bajv.core.new_ajv(options.clone())
     let ajv = add_initial_formats(move ajv, parsed)
     let ajv = add_initial_schemas(move ajv, parsed)
     let schema = parsed.get_view("schema") ?? std.json.Value.Null

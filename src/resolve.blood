@@ -1,7 +1,8 @@
 namespace bajv.resolve
 
-// Schema indexing and $ref resolution for Draft-07: RFC 6901 pointers,
-// $id scope resolution, percent encoding, and Meta-schema registration.
+// Schema indexing and $ref resolution across Draft-07, 2019-09 and 2020-12:
+// RFC 6901 pointers, $id scope resolution, $anchor/$dynamicAnchor,
+// percent encoding, and embedded meta-schema registration.
 
 pub struct RefTarget {
     pub schema: std.json.Value
@@ -12,8 +13,8 @@ pub struct RefTarget {
 
 pub struct RefIndex {
     pub entries: Map<str, RefTarget>
-    pub meta: Map<str, RefTarget>
-    pub meta_root: std.json.Value
+    pub dynamic_anchors: Map<str, str>
+    pub duplicates: Vec<str>
 }
 
 priv const META_URI: str = "http://json-schema.org/draft-07/schema#"
@@ -26,6 +27,7 @@ priv fn map_key(k: str) -> bool {
     || k == "definitions"
     || k == "$$defs"
     || k == "dependencies"
+    || k == "dependentSchemas"
 }
 
 priv fn single_schema_key(k: str) -> bool {
@@ -38,10 +40,12 @@ priv fn single_schema_key(k: str) -> bool {
     || k == "if"
     || k == "then"
     || k == "else"
+    || k == "unevaluatedProperties"
+    || k == "unevaluatedItems"
 }
 
 priv fn array_schema_key(k: str) -> bool {
-    k == "allOf" || k == "anyOf" || k == "oneOf"
+    k == "allOf" || k == "anyOf" || k == "oneOf" || k == "prefixItems"
 }
 
 priv fn escape_pointer(s: str) -> str {
@@ -89,74 +93,12 @@ priv fn escape_fragment(s: str) -> str {
     out
 }
 
-priv fn hex_val(b: u8) -> Option<u8> {
-    if b >= 48 && b <= 57 {
-        return .Some(b - 48)
-    }
-    if b >= 65 && b <= 70 {
-        return .Some(b - 55)
-    }
-    if b >= 97 && b <= 102 {
-        return .Some(b - 87)
-    }
-    .None
-}
-
-priv fn decode_percent(s: str) -> str {
-    let bytes = std.bytes.of_str(s)
-    let out = std.bytes.Bytes.new()
-    loop (i: u64 = 0) {
-        if i >= bytes.len() {
-            break
-        }
-        if bytes[i] == 37 && i + 2 < bytes.len() {
-            let hi = hex_val(bytes[i + 1])
-            let lo = hex_val(bytes[i + 2])
-            if hi is .Some(h) && lo is .Some(l) {
-                out.push_byte(h * 16 + l)
-                continue(i + 3)
-            }
-        }
-        out.push_byte(bytes[i])
-        continue(i + 1)
-    }
-    out.to_str() ?? s
-}
-
-priv fn unescape_pointer(s: str) -> str {
-    decode_percent(s).replace("~1", "/").replace("~0", "~")
-}
-
 pub fn join_pointer(base: str, token: str) -> str {
     "${base}/${escape_pointer(token)}"
 }
 
 pub fn join_fragment(base: str, token: str) -> str {
     "${base}/${escape_fragment(token)}"
-}
-
-pub fn resolve_pointer(root: std.json.Value, pointer: str) -> Option<std.json.Value> {
-    if pointer == "#" || pointer == "#/" || pointer.is_empty() {
-        return .Some(root.clone())
-    }
-    if !pointer.starts_with("#/") {
-        return .None
-    }
-    let parts = pointer.split("/")
-    let current = root.clone()
-    loop (i: u64 = 1) {
-        if i >= parts.len() {
-            break
-        }
-        let segment = unescape_pointer(parts[i])
-        if current.get_view(segment) is .Some(next) {
-            current = next.to_owned()
-        } else {
-            return .None
-        }
-        continue(i + 1)
-    }
-    .Some(current.clone())
 }
 
 priv fn strip_fragment(s: str) -> str {
@@ -199,9 +141,12 @@ pub fn resolve_uri(base: str, rel: str) -> str {
 
 priv fn index_schema(
 mut index: Map<str, RefTarget>,
+mut dynamic_anchors: Map<str, str>,
+mut duplicates: Vec<str>,
 schema: std.json.Value,
 base: str,
-pointer: str
+pointer: str,
+dialect: bajv.types.Dialect
 ) {
     if !index.contains(pointer) {
         index.insert(
@@ -239,7 +184,17 @@ pointer: str
                 } else {
                     new_base.clone()
                 }
-                if !index.contains(key.clone()) {
+                if index.contains(key.clone()) {
+                    let existing = index.lookup(key.clone()) ?? RefTarget {
+                        schema: std.json.Value.Null,
+                        base: "",
+                        err_prefix: "#",
+                        from_id: false,
+                    }
+                    if !bajv.runtime.equal.equal(existing.schema, schema.clone()) {
+                        duplicates.push(key.clone())
+                    }
+                } else {
                     index.insert(
                     key.clone(),
                     RefTarget {
@@ -263,7 +218,50 @@ pointer: str
                 }
                 let scoped_ptr = "${clean_base}#"
                 if !clean_base.is_empty() && !pointer.starts_with(clean_base) {
-                    index_schema(mut index, schema, clean_base, scoped_ptr)
+                    index_schema(
+                    mut index,
+                    mut dynamic_anchors,
+                    mut duplicates,
+                    schema,
+                    clean_base,
+                    scoped_ptr,
+                    dialect,
+                    )
+                }
+            }
+            if dialect != bajv.types.Dialect.Draft7 {
+                loop (i: u64 = 0) {
+                    if i >= keys.len() {
+                        break
+                    }
+                    let name = if keys[i] == "$$anchor" || keys[i] == "$$dynamicAnchor" {
+                        values[i].as_str()
+                    } else if keys[i] == "$$recursiveAnchor" && values[i].as_bool() == .Some(true) {
+                        Option.Some("")
+                    } else {
+                        Option.None<str>
+                    }
+                    if name is .Some(anchor) {
+                        let akey = "${clean_base}#${anchor}"
+                        if !index.contains(akey.clone()) {
+                            index.insert(
+                            akey.clone(),
+                            RefTarget {
+                                schema: schema.clone(),
+                                base: clean_base.clone(),
+                                err_prefix: akey,
+                                from_id: true,
+                            },
+                            )
+                        }
+                        if (keys[i] == "$$dynamicAnchor" || keys[i] == "$$recursiveAnchor")
+                        && (pointer == "#" || pointer.ends_with("#")) {
+                            if !dynamic_anchors.contains(anchor.clone()) {
+                                dynamic_anchors.insert(anchor.clone(), clean_base.clone())
+                            }
+                        }
+                    }
+                    continue(i + 1)
                 }
             }
             loop (i: u64 = 0) {
@@ -282,9 +280,12 @@ pointer: str
                                 let entry_ptr = join_fragment(child_ptr, mkeys[j])
                                 index_schema(
                                 mut index,
+                                mut dynamic_anchors,
+                                mut duplicates,
                                 mvalues[j].clone(),
                                 clean_base,
                                 entry_ptr,
+                                dialect,
                                 )
                             }
                             continue(j + 1)
@@ -292,7 +293,15 @@ pointer: str
                         _ => (),
                     }
                 } else if single_schema_key(k) || array_schema_key(k) {
-                    index_schema(mut index, values[i].clone(), clean_base, child_ptr)
+                    index_schema(
+                    mut index,
+                    mut dynamic_anchors,
+                    mut duplicates,
+                    values[i].clone(),
+                    clean_base,
+                    child_ptr,
+                    dialect,
+                    )
                 }
                 continue(i + 1)
             }
@@ -302,7 +311,7 @@ pointer: str
                 break
             }
             let child_ptr = "${pointer}/${i}"
-            index_schema(mut index, items[i].clone(), base, child_ptr)
+            index_schema(mut index, mut dynamic_anchors, mut duplicates, items[i].clone(), base, child_ptr, dialect)
             continue(i + 1)
         },
         _ => (),
@@ -341,6 +350,82 @@ priv fn add_rel_aliases(mut index: Map<str, RefTarget>, base_keys: Vec<str>) {
     }
 }
 
+// Full-URI + fragment aliases for schemas indexed under their resource base
+// (e.g. meta/validation#/$defs/stringArray).
+priv fn add_fragment_aliases(mut entries: Map<str, RefTarget>) {
+    let keys: Vec<str> = []
+    for k in entries.keys_view() {
+        keys.push(k.clone())
+        continue()
+    }
+    for k in keys {
+        let fallback = RefTarget {
+            schema: std.json.Value.Null,
+            base: "",
+            err_prefix: "#",
+            from_id: false,
+        }
+        let target = entries.lookup(k.clone()) ?? fallback
+        if target.base.is_empty() || !k.starts_with("#/") {
+            continue()
+        }
+        let full = "${target.base}${k}"
+        if !entries.contains(full.clone()) {
+            entries.insert(
+            full,
+            RefTarget { schema: target.schema, base: target.base, err_prefix: "#", from_id: true },
+            )
+        }
+        continue()
+    }
+}
+
+// Relative URI aliases for anchors nested under an $id resource.
+priv fn add_relative_anchor_aliases(mut entries: Map<str, RefTarget>) {
+    let keys: Vec<str> = []
+    for k in entries.keys_view() {
+        keys.push(k.clone())
+        continue()
+    }
+    for k in keys {
+        let hash = k.find("#") ?? k.len()
+        if hash == 0 || !k.starts_with("http://") && !k.starts_with("https://") {
+            continue()
+        }
+        let frag = k[hash..k.len()].clone()
+        if frag.is_empty() || frag.starts_with("#/") {
+            continue()
+        }
+        let parent = k[0..hash].clone()
+        let slash = match last_slash(parent) {
+            .Some(pos) => pos,
+            .None => continue(),
+        }
+        let dir = parent[0..slash + 1].clone()
+        let name = parent[slash + 1..parent.len()].clone()
+        let alias = "rel:${name}${frag}@${dir}"
+        if !entries.contains(alias.clone()) {
+            let fallback = RefTarget {
+                schema: std.json.Value.Null,
+                base: "",
+                err_prefix: "#",
+                from_id: false,
+            }
+            let target = entries.lookup(k.clone()) ?? fallback
+            entries.insert(
+            alias,
+            RefTarget {
+                schema: target.schema,
+                base: dir,
+                err_prefix: "${name}${frag}",
+                from_id: true,
+            },
+            )
+        }
+        continue()
+    }
+}
+
 pub fn resolve_ref(index: Map<str, RefTarget>, base: str, target: str) -> Option<str> {
     let key = if target == "#" || target.starts_with("#/") {
         target.clone()
@@ -348,25 +433,219 @@ pub fn resolve_ref(index: Map<str, RefTarget>, base: str, target: str) -> Option
         resolve_uri(base, target)
     }
     if !target.starts_with("#") && !target.contains("://") {
-        let alias = "rel:${target}@${strip_fragment(base)}"
-        if index.contains(alias.clone()) {
-            key = alias
+        let dir = strip_fragment(base)
+        loop {
+            let alias = "rel:${target}@${dir}"
+            if index.contains(alias.clone()) {
+                return .Some(alias)
+            }
+            let trimmed = if dir.ends_with("/") {
+                dir[0..dir.len() - 1].clone()
+            } else {
+                dir.clone()
+            }
+            match last_slash(trimmed) {
+                .Some(pos) => dir = trimmed[0..pos + 1].clone(),
+                .None => break,
+            }
+            if dir.len() <= 7 {
+                break
+            }
+            continue()
         }
-    }
-    if !index.contains(key.clone()) && target.starts_with("#/") && !base.is_empty() {
-        key = "${strip_fragment(base)}${target}"
     }
     if index.contains(key.clone()) {
         return .Some(key)
     }
+    if target.starts_with("#") && !base.is_empty() {
+        let scoped = "${strip_fragment(base)}${target}"
+        if index.contains(scoped.clone()) {
+            return .Some(scoped)
+        }
+    }
+    if target == "#" && !base.is_empty() && index.contains(base.clone()) {
+        return .Some(base.clone())
+    }
     .None
 }
 
-pub fn build_index(root: std.json.Value) -> RefIndex {
+priv fn register_meta(
+mut entries: Map<str, RefTarget>,
+mut dynamic_anchors: Map<str, str>,
+mut duplicates: Vec<str>,
+bundle: str,
+dialect: bajv.types.Dialect
+) {
+    let parsed = std.json.Value.parse(bundle) ?? std.json.Value.Null
+    let (keys, values) = match parsed {
+        std.json.Value.Object { keys, values } => (keys, values),
+        _ => return,
+    }
+    loop (i: u64 = 0) {
+        if i >= keys.len() {
+            break
+        }
+        let uri = keys[i].clone()
+        let sch = values[i].clone()
+        let base = strip_fragment(uri)
+        index_schema(
+        mut entries,
+        mut dynamic_anchors,
+        mut duplicates,
+        sch,
+        base,
+        "#",
+        dialect,
+        )
+        if !entries.contains(uri.clone()) {
+            entries.insert(
+            uri.clone(),
+            RefTarget {
+                schema: sch,
+                base,
+                err_prefix: "#",
+                from_id: true,
+            },
+            )
+        }
+        continue(i + 1)
+    }
+}
+
+// AJV's resolveSchema rejects schemas where an $id appears more than once
+// anywhere (including unknown keywords that are otherwise ignored).
+priv fn collect_raw_ids(v: std.json.Value, mut ids: Vec<str>) {
+    match v {
+        std.json.Value.Object { keys, values } => loop (i: u64 = 0) {
+            if i >= keys.len() {
+                break
+            }
+            // json-schema-traverse skips data-bearing annotations even with allKeys.
+            if keys[i] == "enum" || keys[i] == "const" || keys[i] == "default"
+            || keys[i] == "examples" {
+                continue(i + 1)
+            }
+            if keys[i] == "$$id" {
+                if values[i].as_str() is .Some(s) {
+                    ids.push(move s.clone())
+                }
+            }
+            collect_raw_ids(values[i].clone(), mut ids)
+            continue(i + 1)
+        },
+        std.json.Value.List { items } => loop (i: u64 = 0) {
+            if i >= items.len() {
+                break
+            }
+            collect_raw_ids(items[i].clone(), mut ids)
+            continue(i + 1)
+        },
+        _ => (),
+    }
+}
+
+pub fn raw_id_duplicates(schema: std.json.Value) -> Vec<str> {
+    let ids: Vec<str> = []
+    collect_raw_ids(schema, mut ids)
+    let seen: Vec<str> = []
+    let dups: Vec<str> = []
+    for id in ids {
+        if seen.contains(id.clone()) {
+            if !dups.contains(id.clone()) {
+                dups.push(move id.clone())
+            }
+        } else {
+            seen.push(move id.clone())
+        }
+        continue()
+    }
+    dups
+}
+
+pub fn build_index(
+root: std.json.Value,
+dialect: bajv.types.Dialect,
+root_schemas: Map<str, std.json.Value>
+) -> RefIndex {
     let entries = Map.new<str, RefTarget>()
-    index_schema(mut entries, root, "", "#")
-    // $ref fragments may name $-prefixed keywords verbatim (#/$defs/a) while
-    // compiled property paths use escapeFragment (%24defs).
+    let dynamic_anchors = Map.new<str, str>()
+    let duplicates: Vec<str> = []
+    index_schema(mut entries, mut dynamic_anchors, mut duplicates, root, "", "#", dialect)
+    let base_keys: Vec<str> = []
+    for k in entries.keys_view() {
+        let s = k.clone()
+        if s.starts_with("http://") || s.starts_with("https://") {
+            if !s.ends_with("#") && !s.contains("#") {
+                base_keys.push(s)
+            }
+        }
+        continue()
+    }
+    add_rel_aliases(mut entries, base_keys)
+    // Registered remote schemas (AJV addSchema / suite remotes).
+    let rkeys = root_schemas.keys_view()
+    loop (i: u64 = 0) {
+        if i >= rkeys.len() {
+            break
+        }
+        let key = rkeys[i].clone()
+        let sch = root_schemas.lookup(key.clone()) ?? std.json.Value.Null
+        let base = strip_fragment(key)
+        index_schema(
+        mut entries,
+        mut dynamic_anchors,
+        mut duplicates,
+        sch,
+        base,
+        "#",
+        dialect,
+        )
+        let existing = entries.lookup(key.clone()) ?? RefTarget {
+            schema: std.json.Value.Null,
+            base: "",
+            err_prefix: "#",
+            from_id: false,
+        }
+        if entries.contains(key.clone()) {
+            if !bajv.runtime.equal.equal(existing.schema, sch.clone()) {
+                duplicates.push(key.clone())
+            }
+        } else {
+            entries.insert(
+            key.clone(),
+            RefTarget { schema: sch, base, err_prefix: "#", from_id: true },
+            )
+        }
+        continue(i + 1)
+    }
+    if !entries.contains(META_URI.clone()) {
+        let meta_root = std.json.Value.parse(DRAFT7_META) ?? std.json.Value.Null
+        let base = "http://json-schema.org/draft-07"
+        index_schema(mut entries, mut dynamic_anchors, mut duplicates, meta_root, base, "#", bajv.types.Dialect.Draft7)
+        if !entries.contains(META_URI.clone()) {
+            entries.insert(
+            META_URI.clone(),
+            RefTarget { schema: meta_root.clone(), base: base.clone(), err_prefix: "#", from_id: true },
+            )
+        }
+        if !entries.contains(base.clone()) {
+            entries.insert(
+            base.clone(),
+            RefTarget { schema: meta_root.clone(), base, err_prefix: "#", from_id: true },
+            )
+        }
+    }
+    register_meta(mut entries, mut dynamic_anchors, mut duplicates, META_2019_BUNDLE, bajv.types.Dialect.Draft2019)
+    register_meta(mut entries, mut dynamic_anchors, mut duplicates, META_2020_BUNDLE, bajv.types.Dialect.Draft2020)
+    add_dollar_aliases(mut entries)
+    add_fragment_aliases(mut entries)
+    add_relative_anchor_aliases(mut entries)
+    RefIndex { entries, dynamic_anchors, duplicates }
+}
+
+// $ref fragments may name $-prefixed keywords verbatim (#/$defs/a) while
+// compiled property paths use escapeFragment (%24defs).
+priv fn add_dollar_aliases(mut entries: Map<str, RefTarget>) {
     let keys: Vec<str> = []
     for k in entries.keys_view() {
         keys.push(k.clone())
@@ -387,39 +666,12 @@ pub fn build_index(root: std.json.Value) -> RefIndex {
         }
         continue()
     }
-    let base_keys: Vec<str> = []
-    for k in entries.keys_view() {
-        let s = k.clone()
-        if s.starts_with("http://") || s.starts_with("https://") {
-            if !s.ends_with("#") && !s.contains("#") {
-                base_keys.push(s)
-            }
-        }
-        continue()
-    }
-    add_rel_aliases(mut entries, base_keys)
-    let meta_root = std.json.Value.parse(DRAFT7_META) ?? std.json.Value.Null
-    entries.insert(
-    META_URI.clone(),
-    RefTarget {
-        schema: meta_root.clone(),
-        base: "http://json-schema.org/draft-07",
-        err_prefix: "#",
-        from_id: true,
-    },
-    )
-    let meta = Map.new<str, RefTarget>()
-    index_schema(mut meta, meta_root, "http://json-schema.org/draft-07", "#")
-    RefIndex { entries, meta, meta_root }
 }
 
-test "pointer escape and resolve" {
+test "pointer escape and join" {
     assert escape_pointer("a/b~c") == "a~1b~0c"
-    let root = std.json.Value.parse(r#"{"definitions":{"a/b":{"type":"string"}}}"#)?
-    let found = resolve_pointer(root, "#/definitions/a~1b")
-    assert found is .Some(v) && v.get_view("type") is .Some(_)
-    let missing = resolve_pointer(std.json.Value.parse("{}")?, "#/$$defs/x")
-    assert missing.is_none()
+    assert join_pointer("#", "a/b~c") == "#/a~1b~0c"
+    assert join_fragment("#/properties", "$$id") == "#/properties/%24id"
 }
 
 test "escape fragment percent encodes per AJV" {
@@ -427,9 +679,22 @@ test "escape fragment percent encodes per AJV" {
     assert escape_fragment("a/b~c") == "a~1b~0c"
 }
 
+test "meta fragment aliases resolve" {
+    let index = build_index(
+    std.json.Value.parse("{}")?,
+    bajv.types.Dialect.Draft2020,
+    Map.new<str, std.json.Value>(),
+    ).entries
+    assert resolve_ref(
+    index,
+    "https://json-schema.org/draft/2020-12/schema",
+    "meta/validation#/$$defs/stringArray",
+    ).is_some()
+}
+
 test "index resolves local and relative refs" {
     let root = std.json.Value.parse(r#"{"$id":"https://example.com/schemas/root.json","definitions":{"item":{"type":"string"}}}"#)?
-    let index = build_index(root).entries
+    let index = build_index(root, bajv.types.Dialect.Draft7, Map.new<str, std.json.Value>()).entries
     assert join_pointer("", "a/b~c") == "/a~1b~0c"
     match resolve_ref(index, "", "#/definitions/item") {
         .Some(key) => assert key == "#/definitions/item",
@@ -437,3 +702,7 @@ test "index resolves local and relative refs" {
     }
     assert resolve_ref(index, "", "#/definitions/absent").is_none()
 }
+
+priv const META_2019_BUNDLE: str = r##"{"https://json-schema.org/draft/2019-09/schema":{"$schema":"https://json-schema.org/draft/2019-09/schema","$id":"https://json-schema.org/draft/2019-09/schema","$vocabulary":{"https://json-schema.org/draft/2019-09/vocab/core":true,"https://json-schema.org/draft/2019-09/vocab/applicator":true,"https://json-schema.org/draft/2019-09/vocab/validation":true,"https://json-schema.org/draft/2019-09/vocab/meta-data":true,"https://json-schema.org/draft/2019-09/vocab/format":false,"https://json-schema.org/draft/2019-09/vocab/content":true},"$recursiveAnchor":true,"title":"Core and Validation specifications meta-schema","allOf":[{"$ref":"meta/core"},{"$ref":"meta/applicator"},{"$ref":"meta/validation"},{"$ref":"meta/meta-data"},{"$ref":"meta/format"},{"$ref":"meta/content"}],"type":["object","boolean"],"properties":{"definitions":{"$comment":"While no longer an official keyword as it is replaced by $defs, this keyword is retained in the meta-schema to prevent incompatible extensions as it remains in common use.","type":"object","additionalProperties":{"$recursiveRef":"#"},"default":{}},"dependencies":{"$comment":"\"dependencies\" is no longer a keyword, but schema authors should avoid redefining it to facilitate a smooth transition to \"dependentSchemas\" and \"dependentRequired\"","type":"object","additionalProperties":{"anyOf":[{"$recursiveRef":"#"},{"$ref":"meta/validation#/$defs/stringArray"}]}}}},"https://json-schema.org/draft/2019-09/meta/applicator":{"$schema":"https://json-schema.org/draft/2019-09/schema","$id":"https://json-schema.org/draft/2019-09/meta/applicator","$vocabulary":{"https://json-schema.org/draft/2019-09/vocab/applicator":true},"$recursiveAnchor":true,"title":"Applicator vocabulary meta-schema","type":["object","boolean"],"properties":{"additionalItems":{"$recursiveRef":"#"},"unevaluatedItems":{"$recursiveRef":"#"},"items":{"anyOf":[{"$recursiveRef":"#"},{"$ref":"#/$defs/schemaArray"}]},"contains":{"$recursiveRef":"#"},"additionalProperties":{"$recursiveRef":"#"},"unevaluatedProperties":{"$recursiveRef":"#"},"properties":{"type":"object","additionalProperties":{"$recursiveRef":"#"},"default":{}},"patternProperties":{"type":"object","additionalProperties":{"$recursiveRef":"#"},"propertyNames":{"format":"regex"},"default":{}},"dependentSchemas":{"type":"object","additionalProperties":{"$recursiveRef":"#"}},"propertyNames":{"$recursiveRef":"#"},"if":{"$recursiveRef":"#"},"then":{"$recursiveRef":"#"},"else":{"$recursiveRef":"#"},"allOf":{"$ref":"#/$defs/schemaArray"},"anyOf":{"$ref":"#/$defs/schemaArray"},"oneOf":{"$ref":"#/$defs/schemaArray"},"not":{"$recursiveRef":"#"}},"$defs":{"schemaArray":{"type":"array","minItems":1,"items":{"$recursiveRef":"#"}}}},"https://json-schema.org/draft/2019-09/meta/content":{"$schema":"https://json-schema.org/draft/2019-09/schema","$id":"https://json-schema.org/draft/2019-09/meta/content","$vocabulary":{"https://json-schema.org/draft/2019-09/vocab/content":true},"$recursiveAnchor":true,"title":"Content vocabulary meta-schema","type":["object","boolean"],"properties":{"contentMediaType":{"type":"string"},"contentEncoding":{"type":"string"},"contentSchema":{"$recursiveRef":"#"}}},"https://json-schema.org/draft/2019-09/meta/core":{"$schema":"https://json-schema.org/draft/2019-09/schema","$id":"https://json-schema.org/draft/2019-09/meta/core","$vocabulary":{"https://json-schema.org/draft/2019-09/vocab/core":true},"$recursiveAnchor":true,"title":"Core vocabulary meta-schema","type":["object","boolean"],"properties":{"$id":{"type":"string","format":"uri-reference","$comment":"Non-empty fragments not allowed.","pattern":"^[^#]*#?$"},"$schema":{"type":"string","format":"uri"},"$anchor":{"type":"string","pattern":"^[A-Za-z][-A-Za-z0-9.:_]*$"},"$ref":{"type":"string","format":"uri-reference"},"$recursiveRef":{"type":"string","format":"uri-reference"},"$recursiveAnchor":{"type":"boolean","default":false},"$vocabulary":{"type":"object","propertyNames":{"type":"string","format":"uri"},"additionalProperties":{"type":"boolean"}},"$comment":{"type":"string"},"$defs":{"type":"object","additionalProperties":{"$recursiveRef":"#"},"default":{}}}},"https://json-schema.org/draft/2019-09/meta/format":{"$schema":"https://json-schema.org/draft/2019-09/schema","$id":"https://json-schema.org/draft/2019-09/meta/format","$vocabulary":{"https://json-schema.org/draft/2019-09/vocab/format":true},"$recursiveAnchor":true,"title":"Format vocabulary meta-schema","type":["object","boolean"],"properties":{"format":{"type":"string"}}},"https://json-schema.org/draft/2019-09/meta/meta-data":{"$schema":"https://json-schema.org/draft/2019-09/schema","$id":"https://json-schema.org/draft/2019-09/meta/meta-data","$vocabulary":{"https://json-schema.org/draft/2019-09/vocab/meta-data":true},"$recursiveAnchor":true,"title":"Meta-data vocabulary meta-schema","type":["object","boolean"],"properties":{"title":{"type":"string"},"description":{"type":"string"},"default":true,"deprecated":{"type":"boolean","default":false},"readOnly":{"type":"boolean","default":false},"writeOnly":{"type":"boolean","default":false},"examples":{"type":"array","items":true}}},"https://json-schema.org/draft/2019-09/meta/validation":{"$schema":"https://json-schema.org/draft/2019-09/schema","$id":"https://json-schema.org/draft/2019-09/meta/validation","$vocabulary":{"https://json-schema.org/draft/2019-09/vocab/validation":true},"$recursiveAnchor":true,"title":"Validation vocabulary meta-schema","type":["object","boolean"],"properties":{"multipleOf":{"type":"number","exclusiveMinimum":0},"maximum":{"type":"number"},"exclusiveMaximum":{"type":"number"},"minimum":{"type":"number"},"exclusiveMinimum":{"type":"number"},"maxLength":{"$ref":"#/$defs/nonNegativeInteger"},"minLength":{"$ref":"#/$defs/nonNegativeIntegerDefault0"},"pattern":{"type":"string","format":"regex"},"maxItems":{"$ref":"#/$defs/nonNegativeInteger"},"minItems":{"$ref":"#/$defs/nonNegativeIntegerDefault0"},"uniqueItems":{"type":"boolean","default":false},"maxContains":{"$ref":"#/$defs/nonNegativeInteger"},"minContains":{"$ref":"#/$defs/nonNegativeInteger","default":1},"maxProperties":{"$ref":"#/$defs/nonNegativeInteger"},"minProperties":{"$ref":"#/$defs/nonNegativeIntegerDefault0"},"required":{"$ref":"#/$defs/stringArray"},"dependentRequired":{"type":"object","additionalProperties":{"$ref":"#/$defs/stringArray"}},"const":true,"enum":{"type":"array","items":true},"type":{"anyOf":[{"$ref":"#/$defs/simpleTypes"},{"type":"array","items":{"$ref":"#/$defs/simpleTypes"},"minItems":1,"uniqueItems":true}]}},"$defs":{"nonNegativeInteger":{"type":"integer","minimum":0},"nonNegativeIntegerDefault0":{"$ref":"#/$defs/nonNegativeInteger","default":0},"simpleTypes":{"enum":["array","boolean","integer","null","number","object","string"]},"stringArray":{"type":"array","items":{"type":"string"},"uniqueItems":true,"default":[]}}}}"##
+
+priv const META_2020_BUNDLE: str = r##"{"https://json-schema.org/draft/2020-12/schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://json-schema.org/draft/2020-12/schema","$vocabulary":{"https://json-schema.org/draft/2020-12/vocab/core":true,"https://json-schema.org/draft/2020-12/vocab/applicator":true,"https://json-schema.org/draft/2020-12/vocab/unevaluated":true,"https://json-schema.org/draft/2020-12/vocab/validation":true,"https://json-schema.org/draft/2020-12/vocab/meta-data":true,"https://json-schema.org/draft/2020-12/vocab/format-annotation":true,"https://json-schema.org/draft/2020-12/vocab/content":true},"$dynamicAnchor":"meta","title":"Core and Validation specifications meta-schema","allOf":[{"$ref":"meta/core"},{"$ref":"meta/applicator"},{"$ref":"meta/unevaluated"},{"$ref":"meta/validation"},{"$ref":"meta/meta-data"},{"$ref":"meta/format-annotation"},{"$ref":"meta/content"}],"type":["object","boolean"],"$comment":"This meta-schema also defines keywords that have appeared in previous drafts in order to prevent incompatible extensions as they remain in common use.","properties":{"definitions":{"$comment":"\"definitions\" has been replaced by \"$defs\".","type":"object","additionalProperties":{"$dynamicRef":"#meta"},"deprecated":true,"default":{}},"dependencies":{"$comment":"\"dependencies\" has been split and replaced by \"dependentSchemas\" and \"dependentRequired\" in order to serve their differing semantics.","type":"object","additionalProperties":{"anyOf":[{"$dynamicRef":"#meta"},{"$ref":"meta/validation#/$defs/stringArray"}]},"deprecated":true,"default":{}},"$recursiveAnchor":{"$comment":"\"$recursiveAnchor\" has been replaced by \"$dynamicAnchor\".","$ref":"meta/core#/$defs/anchorString","deprecated":true},"$recursiveRef":{"$comment":"\"$recursiveRef\" has been replaced by \"$dynamicRef\".","$ref":"meta/core#/$defs/uriReferenceString","deprecated":true}}},"https://json-schema.org/draft/2020-12/meta/applicator":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://json-schema.org/draft/2020-12/meta/applicator","$vocabulary":{"https://json-schema.org/draft/2020-12/vocab/applicator":true},"$dynamicAnchor":"meta","title":"Applicator vocabulary meta-schema","type":["object","boolean"],"properties":{"prefixItems":{"$ref":"#/$defs/schemaArray"},"items":{"$dynamicRef":"#meta"},"contains":{"$dynamicRef":"#meta"},"additionalProperties":{"$dynamicRef":"#meta"},"properties":{"type":"object","additionalProperties":{"$dynamicRef":"#meta"},"default":{}},"patternProperties":{"type":"object","additionalProperties":{"$dynamicRef":"#meta"},"propertyNames":{"format":"regex"},"default":{}},"dependentSchemas":{"type":"object","additionalProperties":{"$dynamicRef":"#meta"},"default":{}},"propertyNames":{"$dynamicRef":"#meta"},"if":{"$dynamicRef":"#meta"},"then":{"$dynamicRef":"#meta"},"else":{"$dynamicRef":"#meta"},"allOf":{"$ref":"#/$defs/schemaArray"},"anyOf":{"$ref":"#/$defs/schemaArray"},"oneOf":{"$ref":"#/$defs/schemaArray"},"not":{"$dynamicRef":"#meta"}},"$defs":{"schemaArray":{"type":"array","minItems":1,"items":{"$dynamicRef":"#meta"}}}},"https://json-schema.org/draft/2020-12/meta/content":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://json-schema.org/draft/2020-12/meta/content","$vocabulary":{"https://json-schema.org/draft/2020-12/vocab/content":true},"$dynamicAnchor":"meta","title":"Content vocabulary meta-schema","type":["object","boolean"],"properties":{"contentEncoding":{"type":"string"},"contentMediaType":{"type":"string"},"contentSchema":{"$dynamicRef":"#meta"}}},"https://json-schema.org/draft/2020-12/meta/core":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://json-schema.org/draft/2020-12/meta/core","$vocabulary":{"https://json-schema.org/draft/2020-12/vocab/core":true},"$dynamicAnchor":"meta","title":"Core vocabulary meta-schema","type":["object","boolean"],"properties":{"$id":{"$ref":"#/$defs/uriReferenceString","$comment":"Non-empty fragments not allowed.","pattern":"^[^#]*#?$"},"$schema":{"$ref":"#/$defs/uriString"},"$ref":{"$ref":"#/$defs/uriReferenceString"},"$anchor":{"$ref":"#/$defs/anchorString"},"$dynamicRef":{"$ref":"#/$defs/uriReferenceString"},"$dynamicAnchor":{"$ref":"#/$defs/anchorString"},"$vocabulary":{"type":"object","propertyNames":{"$ref":"#/$defs/uriString"},"additionalProperties":{"type":"boolean"}},"$comment":{"type":"string"},"$defs":{"type":"object","additionalProperties":{"$dynamicRef":"#meta"}}},"$defs":{"anchorString":{"type":"string","pattern":"^[A-Za-z_][-A-Za-z0-9._]*$"},"uriString":{"type":"string","format":"uri"},"uriReferenceString":{"type":"string","format":"uri-reference"}}},"https://json-schema.org/draft/2020-12/meta/format-annotation":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://json-schema.org/draft/2020-12/meta/format-annotation","$vocabulary":{"https://json-schema.org/draft/2020-12/vocab/format-annotation":true},"$dynamicAnchor":"meta","title":"Format vocabulary meta-schema for annotation results","type":["object","boolean"],"properties":{"format":{"type":"string"}}},"https://json-schema.org/draft/2020-12/meta/meta-data":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://json-schema.org/draft/2020-12/meta/meta-data","$vocabulary":{"https://json-schema.org/draft/2020-12/vocab/meta-data":true},"$dynamicAnchor":"meta","title":"Meta-data vocabulary meta-schema","type":["object","boolean"],"properties":{"title":{"type":"string"},"description":{"type":"string"},"default":true,"deprecated":{"type":"boolean","default":false},"readOnly":{"type":"boolean","default":false},"writeOnly":{"type":"boolean","default":false},"examples":{"type":"array","items":true}}},"https://json-schema.org/draft/2020-12/meta/unevaluated":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://json-schema.org/draft/2020-12/meta/unevaluated","$vocabulary":{"https://json-schema.org/draft/2020-12/vocab/unevaluated":true},"$dynamicAnchor":"meta","title":"Unevaluated applicator vocabulary meta-schema","type":["object","boolean"],"properties":{"unevaluatedItems":{"$dynamicRef":"#meta"},"unevaluatedProperties":{"$dynamicRef":"#meta"}}},"https://json-schema.org/draft/2020-12/meta/validation":{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://json-schema.org/draft/2020-12/meta/validation","$vocabulary":{"https://json-schema.org/draft/2020-12/vocab/validation":true},"$dynamicAnchor":"meta","title":"Validation vocabulary meta-schema","type":["object","boolean"],"properties":{"type":{"anyOf":[{"$ref":"#/$defs/simpleTypes"},{"type":"array","items":{"$ref":"#/$defs/simpleTypes"},"minItems":1,"uniqueItems":true}]},"const":true,"enum":{"type":"array","items":true},"multipleOf":{"type":"number","exclusiveMinimum":0},"maximum":{"type":"number"},"exclusiveMaximum":{"type":"number"},"minimum":{"type":"number"},"exclusiveMinimum":{"type":"number"},"maxLength":{"$ref":"#/$defs/nonNegativeInteger"},"minLength":{"$ref":"#/$defs/nonNegativeIntegerDefault0"},"pattern":{"type":"string","format":"regex"},"maxItems":{"$ref":"#/$defs/nonNegativeInteger"},"minItems":{"$ref":"#/$defs/nonNegativeIntegerDefault0"},"uniqueItems":{"type":"boolean","default":false},"maxContains":{"$ref":"#/$defs/nonNegativeInteger"},"minContains":{"$ref":"#/$defs/nonNegativeInteger","default":1},"maxProperties":{"$ref":"#/$defs/nonNegativeInteger"},"minProperties":{"$ref":"#/$defs/nonNegativeIntegerDefault0"},"required":{"$ref":"#/$defs/stringArray"},"dependentRequired":{"type":"object","additionalProperties":{"$ref":"#/$defs/stringArray"}}},"$defs":{"nonNegativeInteger":{"type":"integer","minimum":0},"nonNegativeIntegerDefault0":{"$ref":"#/$defs/nonNegativeInteger","default":0},"simpleTypes":{"enum":["array","boolean","integer","null","number","object","string"]},"stringArray":{"type":"array","items":{"type":"string"},"uniqueItems":true,"default":[]}}}}"##

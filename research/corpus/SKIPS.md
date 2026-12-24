@@ -1,22 +1,26 @@
 # Differential corpus provenance and skips
 
-- **Cases:** `ajv_cases.ndjson` (799 lines); canonical outcomes `ajv_oracle.ndjson` (799 lines).
-- **Oracle:** unmodified AJV `8.20.0` (`5ead5fd1`) via `require("./ajv/dist/ajv.js")`, Node 26.13.1.
-  One-off Node invocation; no oracle script is committed.
-- **Source:** first 46 pinned cases (24 curated AJV fixtures + 22 pinned suite cases, `options: {}`),
-  then all `ajv/spec/JSON-Schema-Test-Suite/tests/draft7/*.json` core files in filename order with
-  `options: {"strict": false}` (AJV's own suite-runner setting; strict-mode error cases stay in
-  the curated slice). Stable IDs: `<suite path>#<group>/<test>`.
-- **Excluded files:** `optional/*` (out-of-slice optional vocabularies) and `refRemote.json`
-  (HTTP remote `$ref` fixtures requiring a network server).
+## Provenance
 
-## Documented skips (3 cases)
+- **Cases:** `ajv_cases.ndjson` (2864 lines); canonical outcomes `ajv_oracle.ndjson` (2864 lines), 2864 matches / 0 mismatches via `./bajv compare`.
+- **Oracle:** unmodified AJV `8.20.0` (`5ead5fd1`) via `require("./ajv/dist/ajv.js")`, `ajv/dist/2019.js` and `ajv/dist/2020.js`, Node 26.13.1. One-off Node invocation; no oracle script is committed.
+- **Sources:**
+  - first 799 cases: original pinned slice (46 curated AJV fixtures + all core draft-07 suite cases, `options: {"strict": false}` for suite files);
+  - 25 curated dialect, strict-mode and format-registry cases (`dialect`, `formats`);
+  - all `draft2019-09/*.json` and `draft2020-12/*.json` core suite files in filename order with `dialect` set to `2019` / `2020`, `options: {"strict": false}`, and pinned `schemas` remote closures from `ajv/spec/JSON-Schema-Test-Suite/remotes` where referenced.
+- **Excluded files:** `optional/*`, `refRemote.json`, `format-assertion.json` (out-of-slice optional vocabularies / network remotes / format assertion meta-schemas). `format.json` cases are included as annotations with no format registry (`strict: false`, matching AJV's suite runner without `ajv-formats` format assertions).
+- **Excluded upstream oracle failures (12 cases, never reproducible as canonical outcomes):** `draft2019-09/ref.json#15/*`, `#16/*` and `draft2020-12/ref.json#15/*`, `#16/*` throw `RangeError: Maximum call stack size exceeded` inside AJV 8.20.0 itself.
 
-| Case IDs                                                                      | Reason                                                                                                                                                                                                                                                                                                                                                                                            |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `JSON-Schema-Test-Suite/tests/draft7/unknownKeyword.json#0/0`, `#0/1`, `#0/2` | AJV 8.20.0 rejects the whole schema at compile time with `reference "https://localhost:1234/unknownKeyword/my_identifier.json" resolves to more than one schema` (duplicate `$id` across unknown keywords and a real definition). No option setting avoids this compile error, so there is no canonical validation outcome to compare; multi-schema `$id` registry is out of this vertical slice. |
+## Documented skips (40 cases; 52 total exclusions with the 12 oracle failures above)
+
+| Case IDs                                                                                          | Reason                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `JSON-Schema-Test-Suite/tests/draft7/unknownKeyword.json#0/0`, `#0/1`, `#0/2`                     | AJV 8.20.0 rejects the whole schema at compile time with `reference "https://localhost:1234/unknownKeyword/my_identifier.json" resolves to more than one schema` (duplicate `$id` across unknown keywords and a real definition). No option setting avoids this compile error, so there is no canonical validation outcome to compare; multi-schema `$id` registry is out of this vertical slice.                                                                                                                     |
+| `draft2019-09/dynamicRef.json` (19 cases), `draft2019-09/recursiveRef.json` (10 cases)            | AJV 8.20.0's `$dynamicRef`/`$recursiveRef` codegen depends on schema-key visit order and inlines `it.validateName` (root validator) rather than resolving the dynamic scope (`ajv/lib/vocabularies/dynamic/dynamicRef.ts` TODO; these cases are skipped in AJV's own `ajv/spec/json-schema.spec.ts` `skipTestCases`). `$dynamicAnchor`/`$dynamicRef`/`$recursiveAnchor`/`$recursiveRef` are implemented in Blood and the 9 + 24 agreeing cases remain in the corpus; only the 29 AJV-divergent outcomes are excluded. |
+| `draft2019-09/unevaluatedProperties.json#29/2`, `#29/4`, `#29/6` and `draft2020-12/...` (6 cases) | Recursive `$ref: "#"` with `unevaluatedProperties: false`: AJV's `callRef` reads the root validator's already-compiled `evaluated.props` (only `{"x": true}` at that point), so nested `props_all` from `unevaluatedProperties` is not propagated across the self-reference. Blood tracks evaluated state dynamically; excluded as an AJV compile-order evaluation artifact.                                                                                                                                          |
+| `draft2019-09/ref.json#6/1`, `draft2020-12/ref.json#6/1` (2 cases)                                | Meta-schema `$defs/nonNegativeIntegerDefault0` uses `allOf: [{"$ref": "#/$defs/nonNegativeInteger"}]`; AJV's `inlineRefs` emits `#/$defs/nonNegativeIntegerDefault0/minimum` while non-inlined local pointer refs emit `#/$defs/nonNegativeInteger/minimum`. Blood uses non-inlined pointer refs (`src/resolve.blood`, `src/plan.blood`), so only `schemaPath` differs; validity, params, messages and error count match.                                                                                             |
 
 ## Known oracle behavior (not skips)
 
-- `format.json` cases run under `strict: false` with no `ajv-formats` registry, so AJV ignores
-  unknown formats; format validation is covered by a later slice.
+- `format.json` cases run under `strict: false` with no `ajv-formats` registry, so AJV ignores unknown formats; the curated `curated/format/*` cases register predicate, compile/regex, annotation, number-typed and async formats and compare assertion errors.
+- `strictTypes` defaults to `"log"` under `strict: true`, so type-context warnings are logged, not compile errors; `curated/strict/types-true` verifies error mode.

@@ -1,8 +1,16 @@
 namespace bajv.types
 
+@derive(Copy, Eq)
+pub enum Dialect {
+    Draft7,
+    Draft2019,
+    Draft2020,
+}
+
 // AJV 8.20.0 public options, with the defaults from core.ts:242-268.
 // Fields use snake_case internally; options_from_json maps AJV camelCase keys.
 pub struct Options {
+    pub dialect: Dialect = Dialect.Draft7
     pub strict: bool = true
     pub strict_schema: bool = true
     pub strict_numbers: bool = true
@@ -33,6 +41,7 @@ pub struct Options {
     pub jtd: bool = false
     pub int32range: bool = true
     pub multiple_of_precision: Option<u8> = .None
+    pub formats: Map<str, str> = Map.new<str, str>()
 }
 
 priv fn flag_in(obj: std.json.Value, ajv_key: str, field_key: str) -> Option<bool> {
@@ -65,15 +74,29 @@ priv fn num_in(obj: std.json.Value, ajv_key: str, field_key: str) -> Option<u64>
 
 pub fn options_from_json(obj: std.json.Value) -> Options {
     let o = Options {}
+    if flag_in(obj, "strictTuples", "strict_tuples") is .Some(b) {
+        o.strict_tuples = b
+        o.strict_tuples_log = false
+    }
+    if obj.get_view("dialect") is .Some(v) {
+        if v.as_str() is .Some(s) {
+            if s == "2019" {
+                o.dialect = Dialect.Draft2019
+            } else if s == "2020" {
+                o.dialect = Dialect.Draft2020
+            }
+        }
+    }
     if flag_in(obj, "strict", "strict") is .Some(b) {
         o.strict = b
         o.strict_schema = b
         o.strict_numbers = b
-        o.strict_types = b
-        o.strict_types_log = false
-        o.strict_tuples = b
-        o.strict_tuples_log = false
-        o.strict_required = b
+        // AJV defaults strictTypes/strictTuples to "log" when strict is true.
+        o.strict_types = false
+        o.strict_types_log = b
+        o.strict_tuples = false
+        o.strict_tuples_log = b
+        o.strict_required = false
     }
     if flag_in(obj, "strictSchema", "strict_schema") is .Some(b) {
         o.strict_schema = b
@@ -159,6 +182,16 @@ pub fn options_from_json(obj: std.json.Value) -> Options {
     }
     if num_in(obj, "loopEnum", "loop_enum") is .Some(n) {
         o.loop_enum = n
+    }
+    match obj.get_view("formats") {
+        .Some(std.json.Value.Object { keys, values }) => loop (i: u64 = 0) {
+            if i >= keys.len() {
+                break
+            }
+            o.formats.insert(keys[i].clone(), values[i].encode())
+            continue(i + 1)
+        },
+        _ => (),
     }
     o
 }
