@@ -1,7 +1,7 @@
 namespace bajv.core_tests
 
 test "boolean schemas" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let t = bajv.core.compile(ajv, std.json.Value.parse("true")?)?
     assert bajv.core.validate(mut t, std.json.Value.parse("null")?)
     assert t.errors.is_empty()
@@ -21,7 +21,7 @@ test "boolean schemas" {
 }
 
 test "type keyword error shape" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"type":["string","null"]}"#)?)?
     assert !bajv.core.validate(mut v, std.json.Value.parse("5")?)
     assert v.errors.len() == 1
@@ -36,7 +36,7 @@ test "type keyword error shape" {
 }
 
 test "number accepts integers and single type array keeps params" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"type":"number"}"#)?)?
     assert bajv.core.validate(mut v, std.json.Value.parse("5")?)
     let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"type":["string"]}"#)?)?
@@ -46,7 +46,7 @@ test "number accepts integers and single type array keeps params" {
 }
 
 test "integer rejects fractions but accepts integral floats" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"type":"integer"}"#)?)?
     assert bajv.core.validate(mut v, std.json.Value.parse("3.0")?)
     assert !bajv.core.validate(mut v, std.json.Value.parse("3.5")?)
@@ -56,14 +56,14 @@ test "integer rejects fractions but accepts integral floats" {
 test "required honors allErrors" {
     let schema = std.json.Value.parse(r#"{"required":["a","b"]}"#)?
     let data = std.json.Value.parse("{}")?
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let one = bajv.core.compile(ajv, schema.clone())?
     assert !bajv.core.validate(mut one, data)
     assert one.errors.len() == 1
     assert one.errors[0].params.encode() == r#"{"missingProperty":"a"}"#
     assert one.errors[0].message == .Some("must have required property 'a'")
     assert one.errors[0].schemaPath == "#/required"
-    let options = bajv.types.default_options()
+    let options = bajv.types.Options {}
     options.all_errors = true
     let ajv = bajv.core.new_ajv(options)
     let all = bajv.core.compile(ajv, schema)?
@@ -73,7 +73,7 @@ test "required honors allErrors" {
 }
 
 test "properties path escaping and nested errors" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(
     ajv,
     std.json.Value.parse(r#"{"properties":{"a/b~c":{"type":"number"}}}"#)?,
@@ -85,7 +85,7 @@ test "properties path escaping and nested errors" {
 }
 
 test "additionalProperties false" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(
     ajv,
     std.json.Value.parse(r#"{"properties":{"a":true},"additionalProperties":false}"#)?,
@@ -100,7 +100,7 @@ test "additionalProperties false" {
 }
 
 test "additionalProperties subschema" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(
     ajv,
     std.json.Value.parse(r#"{"additionalProperties":{"type":"string"}}"#)?,
@@ -112,7 +112,7 @@ test "additionalProperties subschema" {
 }
 
 test "const uses semantic JSON equality" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"const":{"x":1,"y":[2]}}"#)?)?
     assert bajv.core.validate(mut v, std.json.Value.parse(r#"{"y":[2.0],"x":1}"#)?)
     assert !bajv.core.validate(mut v, std.json.Value.parse(r#"{"x":2}"#)?)
@@ -122,7 +122,7 @@ test "const uses semantic JSON equality" {
 }
 
 test "enum uses semantic JSON equality" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"enum":[1,{"a":true}]}"#)?)?
     assert bajv.core.validate(mut v, std.json.Value.parse(r#"{"a":true}"#)?)
     assert !bajv.core.validate(mut v, std.json.Value.parse("3")?)
@@ -133,7 +133,7 @@ test "enum uses semantic JSON equality" {
 }
 
 test "minimum and maximum comparison params" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(
     ajv,
     std.json.Value.parse(r#"{"minimum":3,"maximum":10}"#)?,
@@ -151,7 +151,7 @@ test "minimum and maximum comparison params" {
 }
 
 test "exclusiveMinimum and exclusiveMaximum" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(
     ajv,
     std.json.Value.parse(r#"{"exclusiveMinimum":3,"exclusiveMaximum":5}"#)?,
@@ -165,7 +165,7 @@ test "exclusiveMinimum and exclusiveMaximum" {
 
 test "minLength and maxLength with unicode option" {
     let schema = std.json.Value.parse(r#"{"minLength":2,"maxLength":3}"#)?
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(ajv, schema.clone())?
     assert !bajv.core.validate(mut v, std.json.Value.parse(r#""😀""#)?)
     assert v.errors[0].keyword == "minLength"
@@ -174,7 +174,7 @@ test "minLength and maxLength with unicode option" {
     assert v.errors[0].message == .Some("must NOT have fewer than 2 characters")
     assert !bajv.core.validate(mut v, std.json.Value.parse(r#""😀😀😀😀""#)?)
     assert v.errors[0].keyword == "maxLength"
-    let options = bajv.types.default_options()
+    let options = bajv.types.Options {}
     options.unicode = false
     let ajv = bajv.core.new_ajv(options)
     let v = bajv.core.compile(ajv, schema)?
@@ -182,7 +182,7 @@ test "minLength and maxLength with unicode option" {
 }
 
 test "minItems and maxItems" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"minItems":2,"maxItems":3}"#)?)?
     assert !bajv.core.validate(mut v, std.json.Value.parse("[1]")?)
     assert v.errors[0].keyword == "minItems"
@@ -195,7 +195,7 @@ test "minItems and maxItems" {
 }
 
 test "minProperties and maxProperties" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(
     ajv,
     std.json.Value.parse(r#"{"minProperties":2,"maxProperties":3}"#)?,
@@ -212,7 +212,7 @@ test "minProperties and maxProperties" {
 }
 
 test "ref to definitions and $defs" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(
     ajv,
     std.json.Value.parse(r##"{"$ref":"#/definitions/pos","definitions":{"pos":{"required":["x"]}}}"##)?,
@@ -221,7 +221,7 @@ test "ref to definitions and $defs" {
     assert v.errors[0].keyword == "required"
     assert v.errors[0].schemaPath == "#/definitions/pos/required"
     assert bajv.core.validate(mut v, std.json.Value.parse(r#"{"x":1}"#)?)
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(
     ajv,
     std.json.Value.parse(r##"{"$ref":"#/$defs/a","$defs":{"a":{"type":"string"}}}"##)?,
@@ -231,7 +231,7 @@ test "ref to definitions and $defs" {
 }
 
 test "allErrors preserves AJV rule order" {
-    let options = bajv.types.default_options()
+    let options = bajv.types.Options {}
     options.all_errors = true
     let ajv = bajv.core.new_ajv(options)
     let v = bajv.core.compile(
@@ -249,7 +249,7 @@ test "allErrors preserves AJV rule order" {
 
 test "verbose and messages options" {
     let schema = std.json.Value.parse(r#"{"type":"number"}"#)?
-    let options = bajv.types.default_options()
+    let options = bajv.types.Options {}
     options.verbose = true
     let ajv = bajv.core.new_ajv(options)
     let v = bajv.core.compile(ajv, schema.clone())?
@@ -258,7 +258,7 @@ test "verbose and messages options" {
     assert v.errors[0].data == .Some(std.json.Value.Str { value: "x" })
     assert bajv.types.error_to_json(v.errors[0], options).encode()
     == r##"{"instancePath":"","schemaPath":"#/type","keyword":"type","params":{"type":"number"},"message":"must be number","schema":"number","data":"x"}"##
-    let quiet = bajv.types.default_options()
+    let quiet = bajv.types.Options {}
     quiet.messages = false
     let ajv = bajv.core.new_ajv(quiet)
     let v = bajv.core.compile(ajv, schema)?
@@ -269,9 +269,9 @@ test "verbose and messages options" {
 }
 
 test "ajv validate_schema keeps errors and errors_text" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     assert bajv.core.validate_schema(mut ajv, std.json.Value.parse("true")?, std.json.Value.parse("1")?)?
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     assert !bajv.core.validate_schema(
     mut ajv,
     std.json.Value.parse(r#"{"minimum":5}"#)?,
@@ -281,7 +281,7 @@ test "ajv validate_schema keeps errors and errors_text" {
 }
 
 test "registered formats and schemas" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let ajv = bajv.core.add_format(ajv, "date-time", "placeholder")
     let ajv = bajv.core.add_schema(ajv, "http://example.com/s", std.json.Value.parse("true")?)
     assert ajv.formats.contains("date-time")
@@ -289,7 +289,7 @@ test "registered formats and schemas" {
 }
 
 test "pattern and patternProperties error shapes" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"pattern":"^a+$"}"#)?)?
     assert !bajv.core.validate(mut v, std.json.Value.parse(r#""bb""#)?)
     assert v.errors[0].keyword == "pattern"
@@ -303,7 +303,7 @@ test "pattern and patternProperties error shapes" {
 }
 
 test "items tuple and additionalItems" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(
     ajv,
     std.json.Value.parse(r#"{"items":[{"type":"integer"}],"additionalItems":false}"#)?,
@@ -319,7 +319,7 @@ test "items tuple and additionalItems" {
 }
 
 test "allOf anyOf oneOf not error shapes" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(
     ajv,
     std.json.Value.parse(r#"{"allOf":[{"required":["a"]},{"required":["b"]}]}"#)?,
@@ -349,7 +349,7 @@ test "allOf anyOf oneOf not error shapes" {
 }
 
 test "if then else dependencies propertyNames" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(
     ajv,
     std.json.Value.parse(r#"{"if":{"properties":{"a":{"const":1}}},"then":{"required":["b"]},"else":{"required":["c"]}}"#)?,
@@ -369,7 +369,7 @@ test "if then else dependencies propertyNames" {
 }
 
 test "contains uniqueItems multipleOf" {
-    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
     let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"contains":{"type":"integer"}}"#)?)?
     assert !bajv.core.validate(mut v, std.json.Value.parse(r#"["a","b"]"#)?)
     assert v.errors[0].keyword == "contains"
@@ -386,7 +386,7 @@ test "contains uniqueItems multipleOf" {
 }
 
 test "exclusive numeric bounds and allErrors composite" {
-    let opts = bajv.types.Options { all_errors: true, ..bajv.types.default_options() }
+    let opts = bajv.types.Options { all_errors: true, ..bajv.types.Options {} }
     let ajv = bajv.core.new_ajv(opts)
     let v = bajv.core.compile(
     ajv,

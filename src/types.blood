@@ -35,10 +35,6 @@ pub struct Options {
     pub multiple_of_precision: Option<u8> = .None
 }
 
-pub fn default_options() -> Options {
-    Options {}
-}
-
 priv fn flag_in(obj: std.json.Value, ajv_key: str, field_key: str) -> Option<bool> {
     if obj.get_view(ajv_key) is .Some(v) {
         if v.as_bool() is .Some(b) {
@@ -256,40 +252,4 @@ pub enum CompileError {
     InvalidSchema { message: str },
     Unsupported { keyword: str },
     MissingRef { target: str },
-}
-
-pub fn compile_error_kind(e: CompileError) -> str {
-    match e {
-        .InvalidSchema { .. } => "Error",
-        .Unsupported { .. } => "UnsupportedKeywordError",
-        .MissingRef { .. } => "MissingRefError",
-    }
-}
-
-pub fn compile_error_message(e: CompileError) -> str {
-    match e {
-        .InvalidSchema { message } => message.clone(),
-        .Unsupported { keyword } => "unsupported keyword: ${keyword}",
-        .MissingRef { target } => "can't resolve reference ${target}",
-    }
-}
-
-// AJV instance state (core.ts:276-292), including schema registry and
-// placeholder registries for custom formats and keywords.
-pub struct Ajv {
-    pub options: Options
-    pub root_schemas: Map<str, std.json.Value>
-    pub formats: Map<str, str>
-    pub keywords: Vec<str>
-    pub errors: Vec<ErrorObject>
-}
-
-pub fn new_ajv(options: Options) -> Ajv {
-    Ajv {
-        options: options.clone(),
-        root_schemas: Map.new<str, std.json.Value>(),
-        formats: Map.new<str, str>(),
-        keywords: [],
-        errors: [],
-    }
 }

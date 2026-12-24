@@ -3,7 +3,6 @@ namespace bajv.conformance
 // Minimal NDJSON conformance runner: each stdin line is
 // {"schema": ..., "data": ..., "options": {...}}; each stdout line is an
 // AJV-shaped canonical outcome with `valid`, `errors` and `errorsText`.
-// It also wires every public core function into the production binary.
 
 priv fn outcome(
 id: str,
@@ -33,11 +32,7 @@ opts: bajv.types.Options
 priv fn compile_failure(id: str, err: bajv.types.CompileError) -> std.json.Value {
     let o = std.json.object()
     o.push("id", std.json.Value.Str { value: id.clone() })
-    let c = std.json.object()
-    c.push("ok", std.json.Value.Bool { value: false })
-    c.push("kind", std.json.Value.Str { value: bajv.types.compile_error_kind(err) })
-    c.push("message", std.json.Value.Str { value: bajv.types.compile_error_message(err) })
-    o.push("compile", c.finish())
+    o.push("compile", bajv.core.compile_error_json(err))
     o.finish()
 }
 
@@ -78,9 +73,9 @@ pub fn compare_ndjson(oracle: str, actual: str, mut out: std.bytes.Bytes) {
 }
 
 priv fn add_initial_formats(
-move initial: bajv.types.Ajv,
+move initial: bajv.core.Ajv,
 line: std.json.Value
-) -> bajv.types.Ajv {
+) -> bajv.core.Ajv {
     let current = initial
     if line.get_view("formats") is .Some(fmts) && fmts.is_array() {
         loop (i: u64 = 0) {
@@ -98,9 +93,9 @@ line: std.json.Value
 }
 
 priv fn add_initial_schemas(
-move initial: bajv.types.Ajv,
+move initial: bajv.core.Ajv,
 line: std.json.Value
-) -> bajv.types.Ajv {
+) -> bajv.core.Ajv {
     let current = initial
     if line.get_view("schemas") is .Some(schemas) {
         match schemas {
@@ -136,7 +131,7 @@ priv fn run_line(line: str, mut out: std.bytes.Bytes) {
     }
     let options = match parsed.get_view("options") {
         .Some(o) => bajv.types.options_from_json(o),
-        .None => bajv.types.default_options(),
+        .None => bajv.types.Options {},
     }
     let ajv = bajv.core.new_ajv(options)
     let ajv = add_initial_formats(move ajv, parsed)

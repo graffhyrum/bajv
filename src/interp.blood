@@ -1,42 +1,54 @@
 namespace bajv.interp
 
+// Validation interpreter: walks a compiled plan and collects Validation errors.
+
+priv const MAX_REF_DEPTH: u64 = 64
+
 pub struct Frame {
     pub errors: Vec<bajv.types.ErrorObject>
     pub all_errors: bool
     pub silent: bool = false
     pub failed: bool = false
+    pub options: bajv.types.Options
+    pub plan: bajv.plan.Plan
+    pub instance_path: str = ""
+    pub depth: u64 = 0
 }
 
-pub fn Frame.new(options: bajv.types.Options) -> Frame {
+pub fn Frame.new(options: bajv.types.Options, plan: bajv.plan.Plan) -> Frame {
     Frame {
         errors: [],
         all_errors: options.all_errors,
+        options: options.clone(),
+        plan: plan.clone(),
     }
 }
 
-priv fn is_valid(
-opts: bajv.types.Options,
-plan: bajv.plan.Plan,
-node: bajv.plan.Node,
-data: std.json.Value,
-instance_path: str,
-depth: u64
-) -> bool {
-    let frame = Frame { silent: true, ..Frame.new(opts) }
-    validate_node(mut frame, node, data, instance_path, opts, plan, depth)
-    !frame.failed
+priv fn branch(frame: Frame, all_errors: bool, silent: bool) -> Frame {
+    Frame {
+        errors: [],
+        all_errors,
+        silent,
+        failed: false,
+        options: bajv.types.Options { all_errors, ..frame.options.clone() },
+        plan: frame.plan.clone(),
+        instance_path: frame.instance_path.clone(),
+        depth: frame.depth,
+    }
 }
 
-priv fn has_property(data: std.json.Value, name: str) -> bool {
-    data.get_view(name) is .Some(_)
+priv fn child_path(frame: Frame, token: str) -> str {
+    bajv.resolve.join_pointer(frame.instance_path, token)
+}
+
+priv fn is_valid(frame: Frame, node: bajv.plan.Node, data: std.json.Value) -> bool {
+    let sub = branch(frame, false, true)
+    validate_node(mut sub, node, data)
+    !sub.failed
 }
 
 priv fn json_num(n: u64) -> std.json.Value {
     std.json.Value.Number { value: std.json.Number { text: std.text.show(n) } }
-}
-
-priv fn obj0() -> std.json.Value {
-    bajv.types.empty_params()
 }
 
 priv fn obj4(
@@ -58,7 +70,7 @@ v4: std.json.Value
 }
 
 priv fn is_defined_key(defined: Vec<str>, patterns: Vec<bajv.runtime.regex.Matcher>, key: str) -> bool {
-    if has_str(defined, key) {
+    if defined.contains(key) {
         return true
     }
     for m in patterns {
@@ -88,20 +100,8 @@ move value2: std.json.Value
     o.finish()
 }
 
-priv fn has_str(xs: Vec<str>, x: str) -> bool {
-    for y in xs {
-        if y == x {
-            return true
-        }
-        continue()
-    }
-    false
-}
-
-priv fn report(
+priv fn report_error(
 mut frame: Frame,
-opts: bajv.types.Options,
-move instancePath: str,
 move schemaPath: str,
 move keyword: str,
 move params: std.json.Value,
@@ -113,18 +113,18 @@ move data: Option<std.json.Value>
     if frame.silent {
         return
     }
-    let msg = if opts.messages {
+    let msg = if frame.options.messages {
         Option.Some(message)
     } else {
         Option.None<str>
     }
-    let sch = if opts.verbose { schema } else { Option.None<std.json.Value> }
-    let dat = if opts.verbose { data } else { Option.None<std.json.Value> }
+    let sch = if frame.options.verbose { schema } else { Option.None<std.json.Value> }
+    let dat = if frame.options.verbose { data } else { Option.None<std.json.Value> }
     frame.errors.push(bajv.types.ErrorObject.new(
-    move instancePath,
-    move schemaPath,
-    move keyword,
-    move params,
+    frame.instance_path.clone(),
+    schemaPath,
+    keyword,
+    params,
     msg,
     sch,
     dat,
@@ -166,13 +166,9 @@ priv fn required_schema(names: Vec<str>) -> Option<std.json.Value> {
 priv fn validate_check(
 mut frame: Frame,
 check: bajv.plan.Check,
-data: std.json.Value,
-instance_path: str,
-opts: bajv.types.Options,
-plan: bajv.plan.Plan,
-depth: u64
+data: std.json.Value
 ) {
-    let verbose_data = if opts.verbose {
+    let verbose_data = if frame.options.verbose {
         Option.Some(data.clone())
     } else {
         Option.None<std.json.Value>
@@ -198,10 +194,8 @@ depth: u64
                 false
             }
             if !ok {
-                report(
+                report_error(
                 mut frame,
-                opts,
-                instance_path.clone(),
                 schema_path.clone(),
                 "type",
                 obj1("type", type_param.clone()),
@@ -213,9 +207,11 @@ depth: u64
         }
         bajv.plan.Check.Noop => (),
         bajv.plan.Check.Ref { target } => {
-            if depth < 64 {
-                if plan.refs.lookup(target.clone()) is .Some(node) {
-                    validate_node(mut frame, node, data, instance_path, opts, plan, depth + 1)
+            if frame.depth < MAX_REF_DEPTH {
+                if frame.plan.refs.lookup(target.clone()) is .Some(node) {
+                    frame.depth += 1
+                    validate_node(mut frame, node, data)
+                    frame.depth -= 1
                 }
             }
         }
@@ -228,10 +224,8 @@ depth: u64
             }
             for name in names {
                 if data.get_view(name) is .None {
-                    report(
+                    report_error(
                     mut frame,
-                    opts,
-                    instance_path.clone(),
                     schema_path.clone(),
                     "required",
                     obj1("missingProperty", std.json.Value.Str { value: name.clone() }),
@@ -247,10 +241,12 @@ depth: u64
             }
         }
         bajv.plan.Check.Properties { props } => {
+            let parent_path = frame.instance_path.clone()
             for pair in props {
                 if data.get_view(pair.0) is .Some(child) {
-                    let child_path = bajv.plan.join_pointer(instance_path, pair.0)
-                    validate_node(mut frame, pair.1, child, child_path, opts, plan, depth)
+                    frame.instance_path = child_path(frame, pair.0)
+                    validate_node(mut frame, pair.1, child)
+                    frame.instance_path = parent_path.clone()
                     if !frame.all_errors && !frame.errors.is_empty() {
                         break
                     }
@@ -269,6 +265,7 @@ depth: u64
                 std.json.Value.Object { keys, values } => (keys, values),
                 _ => return,
             }
+            let parent_path = frame.instance_path.clone()
             loop (i: u64 = 0) {
                 if i >= keys.len() {
                     break
@@ -278,10 +275,8 @@ depth: u64
                     match behavior {
                         bajv.plan.AdditionalBehavior.Skip => (),
                         bajv.plan.AdditionalBehavior.Reject => {
-                            report(
+                            report_error(
                             mut frame,
-                            opts,
-                            instance_path.clone(),
                             schema_path.clone(),
                             "additionalProperties",
                             obj1(
@@ -297,8 +292,9 @@ depth: u64
                             }
                         }
                         bajv.plan.AdditionalBehavior.Subschema(sub) => {
-                            let child_path = bajv.plan.join_pointer(instance_path, key)
-                            validate_node(mut frame, sub, values[i], child_path, opts, plan, depth)
+                            frame.instance_path = child_path(frame, key)
+                            validate_node(mut frame, sub, values[i])
+                            frame.instance_path = parent_path.clone()
                             if !frame.all_errors && !frame.errors.is_empty() {
                                 break
                             }
@@ -313,10 +309,8 @@ depth: u64
             value,
         } => {
             if !bajv.runtime.equal.equal(data.clone(), value.clone()) {
-                report(
+                report_error(
                 mut frame,
-                opts,
-                instance_path.clone(),
                 schema_path.clone(),
                 "const",
                 obj1("allowedValue", value.clone()),
@@ -341,10 +335,8 @@ depth: u64
             if !ok {
                 let allowed = std.json.Value.parse(std.json.encode(values.clone()))
                 ?? std.json.Value.Null
-                report(
+                report_error(
                 mut frame,
-                opts,
-                instance_path.clone(),
                 schema_path.clone(),
                 "enum",
                 obj1("allowedValues", allowed.clone()),
@@ -363,10 +355,8 @@ depth: u64
         } => {
             if data.as_f64() is .Some(x) && number_fails(comparison, x, limit) {
                 let message = "must be ${comparison} ${number_text(limit)}"
-                report(
+                report_error(
                 mut frame,
-                opts,
-                instance_path.clone(),
                 schema_path.clone(),
                 keyword.clone(),
                 obj2(
@@ -398,7 +388,7 @@ depth: u64
                 let len = match target {
                     bajv.plan.LimitTarget.StringChars => {
                         let s = data.as_str() ?? ""
-                        if opts.unicode {
+                        if frame.options.unicode {
                             bajv.runtime.ucs2length.ucs2length(s)
                         } else {
                             bajv.runtime.ucs2length.js_string_length(s)
@@ -413,10 +403,8 @@ depth: u64
                         "fewer"
                     }
                     let message = "must NOT have ${comp} than ${limit} ${unit}"
-                    report(
+                    report_error(
                     mut frame,
-                    opts,
-                    instance_path.clone(),
                     schema_path.clone(),
                     keyword.clone(),
                     obj1("limit", limit_json.clone()),
@@ -439,22 +427,12 @@ depth: u64
                     let res = x / divisor
                     let text = std.text.show(res)
                     let js_int = !text.contains("e") && !text.contains("E") && res % 1.0 == 0.0
-                    match opts.multiple_of_precision {
-                        .Some(prec) => {
-                            let p: f64 = 10.0
-                            let _ = p
-                            let _ = prec
-                            !js_int
-                        }
-                        .None => !js_int,
-                    }
+                    !js_int
                 }
                 if bad {
                     let message = "must be multiple of ${number_text(divisor)}"
-                    report(
+                    report_error(
                     mut frame,
-                    opts,
-                    instance_path.clone(),
                     schema_path.clone(),
                     "multipleOf",
                     obj1("multipleOf", divisor_json.clone()),
@@ -472,10 +450,8 @@ depth: u64
         } => {
             if data.as_str() is .Some(s) && !bajv.runtime.regex.is_match(matcher, s) {
                 let param = std.json.Value.Str { value: pattern.clone() }
-                report(
+                report_error(
                 mut frame,
-                opts,
-                instance_path.clone(),
                 schema_path.clone(),
                 "pattern",
                 obj1("pattern", param.clone()),
@@ -490,14 +466,16 @@ depth: u64
                 std.json.Value.Object { keys, values } => (keys, values),
                 _ => return,
             }
+            let parent_path = frame.instance_path.clone()
             for pair in pairs {
                 loop (i: u64 = 0) {
                     if i >= obj.0.len() {
                         break
                     }
                     if bajv.runtime.regex.is_match(pair.0, obj.0[i]) {
-                        let child_path = bajv.plan.join_pointer(instance_path, obj.0[i])
-                        validate_node(mut frame, pair.1, obj.1[i], child_path, opts, plan, depth)
+                        frame.instance_path = child_path(frame, obj.0[i])
+                        validate_node(mut frame, pair.1, obj.1[i])
+                        frame.instance_path = parent_path.clone()
                         if !frame.all_errors && !frame.errors.is_empty() {
                             break
                         }
@@ -516,13 +494,15 @@ depth: u64
                 std.json.Value.List { items: vals } => vals,
                 _ => return,
             }
+            let parent_path = frame.instance_path.clone()
             let count = if items.len() < values.len() { items.len() } else { values.len() }
             loop (i: u64 = 0) {
                 if i >= count {
                     break
                 }
-                let child_path = "${instance_path}/${i}"
-                validate_node(mut frame, items[i], values[i], child_path, opts, plan, depth)
+                frame.instance_path = child_path(frame, std.text.show(i))
+                validate_node(mut frame, items[i], values[i])
+                frame.instance_path = parent_path.clone()
                 if !frame.all_errors && !frame.errors.is_empty() {
                     break
                 }
@@ -535,12 +515,14 @@ depth: u64
                 std.json.Value.List { items: vals } => vals,
                 _ => return,
             }
+            let parent_path = frame.instance_path.clone()
             loop (i: u64 = 0) {
                 if i >= values.len() {
                     break
                 }
-                let child_path = "${instance_path}/${i}"
-                validate_node(mut frame, node, values[i], child_path, opts, plan, depth)
+                frame.instance_path = child_path(frame, std.text.show(i))
+                validate_node(mut frame, node, values[i])
+                frame.instance_path = parent_path.clone()
                 if !frame.all_errors && !frame.errors.is_empty() {
                     break
                 }
@@ -557,6 +539,7 @@ depth: u64
                 std.json.Value.List { items: vals } => vals,
                 _ => return,
             }
+            let parent_path = frame.instance_path.clone()
             loop (i: u64 = limit) {
                 if i >= values.len() {
                     break
@@ -564,10 +547,8 @@ depth: u64
                 match behavior {
                     bajv.plan.AdditionalBehavior.Skip => (),
                     bajv.plan.AdditionalBehavior.Reject => {
-                        report(
+                        report_error(
                         mut frame,
-                        opts,
-                        instance_path.clone(),
                         schema_path.clone(),
                         "additionalItems",
                         obj1("limit", json_num(limit)),
@@ -580,8 +561,9 @@ depth: u64
                         }
                     }
                     bajv.plan.AdditionalBehavior.Subschema(sub) => {
-                        let child_path = "${instance_path}/${i}"
-                        validate_node(mut frame, sub, values[i], child_path, opts, plan, depth)
+                        frame.instance_path = child_path(frame, std.text.show(i))
+                        validate_node(mut frame, sub, values[i])
+                        frame.instance_path = parent_path.clone()
                         if !frame.all_errors && !frame.errors.is_empty() {
                             break
                         }
@@ -591,8 +573,8 @@ depth: u64
             }
         }
         bajv.plan.Check.AllOf { branches } => {
-            for branch in branches {
-                validate_node(mut frame, branch, data, instance_path, opts, plan, depth)
+            for item in branches {
+                validate_node(mut frame, item, data)
                 if !frame.all_errors && !frame.errors.is_empty() {
                     break
                 }
@@ -604,12 +586,11 @@ depth: u64
             keyword,
             branches,
         } => {
-            let sub_opts = bajv.types.Options { all_errors: false, ..opts.clone() }
             let errs_count = frame.errors.len()
             if keyword == "anyOf" {
-                let ok = for branch in branches {
-                    let sub = Frame.new(sub_opts)
-                    validate_node(mut sub, branch, data, instance_path, sub_opts, plan, depth)
+                let ok = for item in branches {
+                    let sub = branch(frame, false, false)
+                    validate_node(mut sub, item, data)
                     if !sub.failed {
                         break true
                     }
@@ -624,13 +605,11 @@ depth: u64
                 if ok {
                     frame.errors = frame.errors.slice(0, errs_count)
                 } else {
-                    report(
+                    report_error(
                     mut frame,
-                    opts,
-                    instance_path.clone(),
                     schema_path.clone(),
                     "anyOf",
-                    obj0(),
+                    bajv.types.empty_params(),
                     "must match a schema in anyOf",
                     .None,
                     verbose_data.clone(),
@@ -642,8 +621,8 @@ depth: u64
                     if i >= branches.len() || passing.len() >= 2 {
                         break
                     }
-                    let sub = Frame.new(sub_opts)
-                    validate_node(mut sub, branches[i], data, instance_path, sub_opts, plan, depth)
+                    let sub = branch(frame, false, false)
+                    validate_node(mut sub, branches[i], data)
                     if !sub.failed {
                         passing.push(i)
                     } else {
@@ -664,10 +643,8 @@ depth: u64
                         "[${std.text.show(passing[0])},${std.text.show(passing[1])}]"
                         ) ?? std.json.Value.Null
                     }
-                    report(
+                    report_error(
                     mut frame,
-                    opts,
-                    instance_path.clone(),
                     schema_path.clone(),
                     "oneOf",
                     obj1("passingSchemas", passing_json),
@@ -679,14 +656,12 @@ depth: u64
             }
         }
         bajv.plan.Check.Not { schema_path, node } => {
-            if is_valid(opts, plan, node, data, instance_path, depth) {
-                report(
+            if is_valid(frame, node, data) {
+                report_error(
                 mut frame,
-                opts,
-                instance_path.clone(),
                 schema_path.clone(),
                 "not",
-                obj0(),
+                bajv.types.empty_params(),
                 "must NOT be valid",
                 .None,
                 verbose_data.clone(),
@@ -694,31 +669,29 @@ depth: u64
             }
         }
         bajv.plan.Check.If { condition, then_branch, else_branch } => {
-            let ok = is_valid(opts, plan, condition, data, instance_path, depth)
+            let ok = is_valid(frame, condition, data)
             if ok {
-                if then_branch is .Some(branch) {
-                    validate_node(mut frame, branch, data, instance_path, opts, plan, depth)
+                if then_branch is .Some(item) {
+                    validate_node(mut frame, item, data)
                 }
-            } else if else_branch is .Some(branch) {
-                validate_node(mut frame, branch, data, instance_path, opts, plan, depth)
+            } else if else_branch is .Some(item) {
+                validate_node(mut frame, item, data)
             }
         }
         bajv.plan.Check.Dependencies { schema_path, deps } => {
             for dep in deps {
                 match dep {
                     bajv.plan.Dependency.Prop { property, names, deps_text } => {
-                        if has_property(data, property) && !names.is_empty() {
+                        if data.get_view(property) is .Some(_) && !names.is_empty() {
                             loop (i: u64 = 0) {
                                 if i >= names.len() {
                                     break
                                 }
-                                if !has_property(data, names[i]) {
+                                if data.get_view(names[i]) is .None {
                                     let prop_ies = if names.len() == 1 { "property" } else { "properties" }
                                     let message = "must have ${prop_ies} ${deps_text} when property ${property} is present"
-                                    report(
+                                    report_error(
                                     mut frame,
-                                    opts,
-                                    instance_path.clone(),
                                     schema_path.clone(),
                                     "dependencies",
                                     obj4(
@@ -744,8 +717,8 @@ depth: u64
                         }
                     }
                     bajv.plan.Dependency.Schema { property, node } => {
-                        if has_property(data, property) {
-                            validate_node(mut frame, node, data, instance_path, opts, plan, depth)
+                        if data.get_view(property) is .Some(_) {
+                            validate_node(mut frame, node, data)
                         }
                     }
                 }
@@ -766,8 +739,8 @@ depth: u64
                     break
                 }
                 let key = keys[i].clone()
-                let sub = Frame.new(opts)
-                validate_node(mut sub, node, std.json.Value.Str { value: key.clone() }, instance_path, opts, plan, depth)
+                let sub = branch(frame, frame.all_errors, false)
+                validate_node(mut sub, node, std.json.Value.Str { value: key.clone() })
                 if !sub.failed {
                     continue(i + 1)
                 }
@@ -777,10 +750,8 @@ depth: u64
                     frame.errors.push(e.clone())
                     continue()
                 }
-                report(
+                report_error(
                 mut frame,
-                opts,
-                instance_path.clone(),
                 schema_path.clone(),
                 "propertyNames",
                 obj1("propertyName", std.json.Value.Str { value: key.clone() }),
@@ -801,7 +772,7 @@ depth: u64
                 _ => return,
             }
             let ok = for i in 0..values.len() {
-                if is_valid(opts, plan, node, values[i], instance_path, depth) {
+                if is_valid(frame, node, values[i]) {
                     break true
                 }
                 continue()
@@ -809,10 +780,8 @@ depth: u64
                 false
             }
             if !ok {
-                report(
+                report_error(
                 mut frame,
-                opts,
-                instance_path.clone(),
                 schema_path.clone(),
                 "contains",
                 obj1("minContains", json_num(1)),
@@ -841,10 +810,8 @@ depth: u64
                         }
                         let j = i - 1 - s
                         if bajv.runtime.equal.equal(values[i].clone(), values[j].clone()) {
-                            report(
+                            report_error(
                             mut frame,
-                            opts,
-                            instance_path.clone(),
                             schema_path.clone(),
                             "uniqueItems",
                             obj2("i", json_num(i), "j", json_num(j)),
@@ -870,19 +837,13 @@ depth: u64
 priv fn validate_node(
 mut frame: Frame,
 node: bajv.plan.Node,
-data: std.json.Value,
-instance_path: str,
-opts: bajv.types.Options,
-plan: bajv.plan.Plan,
-depth: u64
+data: std.json.Value
 ) {
     match node {
         bajv.plan.Node.Bool { value, schema_path } => {
             if !value {
-                report(
+                report_error(
                 mut frame,
-                opts,
-                instance_path.clone(),
                 "${schema_path}/false schema",
                 "false schema",
                 bajv.types.empty_params(),
@@ -900,7 +861,7 @@ depth: u64
                 if !frame.all_errors && !frame.errors.is_empty() {
                     break
                 }
-                validate_check(mut frame, checks[i], data, instance_path, opts, plan, depth)
+                validate_check(mut frame, checks[i], data)
                 continue(i + 1)
             }
         }
@@ -912,7 +873,7 @@ plan: bajv.plan.Plan,
 data: std.json.Value,
 options: bajv.types.Options
 ) -> Vec<bajv.types.ErrorObject> {
-    let frame = Frame.new(options)
-    validate_node(mut frame, plan.root, data, "", options, plan, 0)
+    let frame = Frame.new(options, plan)
+    validate_node(mut frame, plan.root, data)
     frame.errors
 }

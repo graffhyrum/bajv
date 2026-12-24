@@ -132,10 +132,6 @@ priv fn hex_escape(mut p: Parser, count: u64) -> u32 fails { InvalidPattern } {
     value
 }
 
-priv fn digit_ranges() -> Vec<(u32, u32)> {
-    [(48, 57)]
-}
-
 priv fn word_ranges() -> Vec<(u32, u32)> {
     [(48, 57), (65, 90), (95, 95), (97, 122)]
 }
@@ -150,10 +146,10 @@ priv fn escaped(mut p: Parser) -> Ast fails { InvalidPattern } {
         .None => fail InvalidPattern { message: "trailing backslash" },
     }
     if c == 100 {
-        return Ast.Class { negated: false, ranges: digit_ranges() }
+        return Ast.Class { negated: false, ranges: [(48, 57)] }
     }
     if c == 68 {
-        return Ast.Class { negated: true, ranges: digit_ranges() }
+        return Ast.Class { negated: true, ranges: [(48, 57)] }
     }
     if c == 119 {
         return Ast.Class { negated: false, ranges: word_ranges() }

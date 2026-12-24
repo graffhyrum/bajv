@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="dark" />
+    <title>Architecture review for bajv</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="module">
+      import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+      mermaid.initialize({ startOnLoad: true, theme: "dark", securityLevel: "loose" });
+    </script>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      .seam {
+        stroke-dasharray: 4 4;
+      }
+      .leak {
+        stroke: #f87171;
+      }
+      .deep {
+        background: linear-gradient(135deg, #1e293b, #334155);
+      }
+    </style>
+  </head>
+  <body class="bg-slate-950 text-slate-200 font-sans">
+    <main class="max-w-5xl mx-auto px-6 py-12 space-y-12">
+      <header class="space-y-4 border-b border-slate-800 pb-8">
+        <h1 class="font-serif text-4xl text-slate-100">Architecture review: bajv</h1>
+        <p class="text-sm text-slate-400">
+          2026-12-24 · commit b61a380 · Draft-07 Validator, 799-case AJV 8.20.0 oracle match
+        </p>
+        <div class="flex flex-wrap gap-6 text-xs text-slate-400">
+          <span
+            ><span class="inline-block w-3 h-3 rounded-sm border border-slate-500 mr-2"></span
+            >module</span
+          >
+          <span
+            ><span class="inline-block w-6 border-t-2 border-dashed border-slate-500 mr-2"></span
+            >seam</span
+          >
+          <span
+            ><span class="inline-block w-6 border-t-2 border-red-400 mr-2"></span>locality
+            leak</span
+          >
+          <span
+            ><span
+              class="inline-block w-6 h-3 rounded-sm border-2 border-emerald-400 bg-slate-800 mr-2"
+            ></span
+            >deep module</span
+          >
+        </div>
+      </header>
+
+      <section id="candidates" class="space-y-10">
+        <article id="c1" class="rounded-lg border border-slate-800 bg-slate-900 p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-serif text-2xl text-slate-100">
+              Deepen the validation Frame in interp
+            </h2>
+            <span
+              class="text-xs px-2 py-1 rounded bg-emerald-950 border border-emerald-700 text-emerald-400"
+              >Strong</span
+            >
+          </div>
+          <p class="font-mono text-sm text-slate-400">src/interp.blood</p>
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-lg border border-slate-800 bg-slate-950 p-4">
+              <p class="text-xs uppercase tracking-wider text-slate-400 mb-2">
+                Before · shallow frame, wide call interface
+              </p>
+              <pre class="mermaid" style="height: 300px">
+flowchart LR
+  run[run] --> vn[validate_node]
+  vn --> vc[validate_check cc=148]
+  vc --> rep[report x26]
+  vc -.opts, plan, instance_path, depth.-> vn
+  vc -.join_pointer.-> plan[plan module]
+  classDef leak stroke:#f87171,stroke-width:2px
+  class vc leak</pre>
+            </div>
+            <div class="rounded-lg border border-slate-800 bg-slate-950 p-4">
+              <p class="text-xs uppercase tracking-wider text-emerald-400 mb-2">
+                After · one deep Frame module
+              </p>
+              <pre class="mermaid" style="height: 300px">flowchart LR
+  run[run] --> F["Frame: opts, plan,<br/>path, depth, errors"]
+  F --> vn[validate_node]
+  F --> vc[validate_check]
+  F --> fail[Frame.fail / branch / descend]
+  classDef deep fill:#1e293b,stroke:#34d399,stroke-width:3px
+  class F deep</pre>
+            </div>
+          </div>
+          <p>
+            <span class="text-slate-400">Problem:</span> Frame holds only errors and flags while
+            options, Plan, Instance path and depth are threaded through 7 parameters and 26
+            identical Validation error reports; locality of error policy spills into every Keyword
+            arm.
+          </p>
+          <p>
+            <span class="text-slate-400">Solution:</span> Make Frame own the validation context
+            behind a small interface (fail, descend, probe, branch) so Keyword arms state only what
+            differs.
+          </p>
+          <ul class="list-disc pl-5 text-sm text-slate-300">
+            <li>locality: Validation error policy concentrates in one module</li>
+            <li>leverage: one interface, 26 report sites</li>
+            <li>interface shrinks from 7 threaded values to 3</li>
+            <li>dependency direction: interp stops importing plan pointer helpers</li>
+          </ul>
+          <p class="text-xs text-slate-400">
+            Binding count: 1 production Frame implementation; no port or adapter seam needed.
+          </p>
+        </article>
+
+        <article id="c2" class="rounded-lg border border-slate-800 bg-slate-900 p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-serif text-2xl text-slate-100">
+              Extract a deep $ref resolution module
+            </h2>
+            <span
+              class="text-xs px-2 py-1 rounded bg-emerald-950 border border-emerald-700 text-emerald-400"
+              >Strong</span
+            >
+          </div>
+          <p class="font-mono text-sm text-slate-400">src/plan.blood → src/resolve.blood</p>
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-lg border border-slate-800 bg-slate-950 p-4">
+              <p class="text-xs uppercase tracking-wider text-slate-400 mb-2">
+                Before · wide interface, mixed implementation
+              </p>
+              <div class="space-y-1 text-xs">
+                <div class="h-12 border-l-4 border-red-400 bg-slate-900 px-3 flex items-center">
+                  13 pub URI / Pointer / index helpers
+                </div>
+                <div class="h-24 border-l-4 border-slate-600 bg-slate-900 px-3 flex items-center">
+                  Schema compilation + Meta-schema
+                </div>
+                <div
+                  class="h-6 border-l-4 border-slate-700 bg-slate-900 px-3 flex items-center text-slate-400"
+                >
+                  plan.blood (1561 lines)
+                </div>
+              </div>
+            </div>
+            <div class="rounded-lg border border-slate-800 bg-slate-950 p-4">
+              <p class="text-xs uppercase tracking-wider text-emerald-400 mb-2">
+                After · nested deep modules
+              </p>
+              <div class="space-y-1 text-xs">
+                <div class="h-8 border-l-4 border-emerald-400 bg-slate-800 px-3 flex items-center">
+                  plan interface: compile
+                </div>
+                <div class="h-16 deep border-l-4 border-emerald-400 px-3 flex items-center">
+                  Keyword / Vocabulary compilation
+                </div>
+                <div
+                  class="h-6 border-t-2 border-dashed border-slate-600 text-slate-400 text-center"
+                >
+                  seam: RefIndex
+                </div>
+                <div class="h-8 border-l-4 border-emerald-400 bg-slate-800 px-3 flex items-center">
+                  resolve interface: index, pointer, uri
+                </div>
+                <div class="h-16 deep border-l-4 border-emerald-400 px-3 flex items-center">
+                  URI / RFC 6901 / $id / $ref aliases
+                </div>
+              </div>
+            </div>
+          </div>
+          <p>
+            <span class="text-slate-400">Problem:</span> $ref URI and Pointer resolution sits inside
+            plan.blood behind 13 public functions that almost no external caller needs; resolution
+            knowledge leaks across the seam.
+          </p>
+          <p>
+            <span class="text-slate-400">Solution:</span> Give URI/Pointer/Meta-schema indexing its
+            own deep module whose interface is a RefIndex plus three primitives; plan depends inward
+            on it.
+          </p>
+          <ul class="list-disc pl-5 text-sm text-slate-300">
+            <li>depth: 13 public helpers collapse to one index seam</li>
+            <li>locality: $id, $anchor and percent-encoding live together</li>
+            <li>matches research/minimal-blood-core.md §4 inventory</li>
+            <li>leverage: one RefIndex adapter serves root and Meta-schema</li>
+          </ul>
+        </article>
+
+        <article id="c3" class="rounded-lg border border-slate-800 bg-slate-900 p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-serif text-2xl text-slate-100">
+              Concentrate regex matching and Keyword dispatch in plan
+            </h2>
+            <span
+              class="text-xs px-2 py-1 rounded bg-amber-950 border border-amber-700 text-amber-400"
+              >Worth exploring</span
+            >
+          </div>
+          <p class="font-mono text-sm text-slate-400">
+            src/plan.blood · compile_check, compile_pattern, compile_pattern_properties
+          </p>
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-lg border border-slate-800 bg-slate-950 p-4">
+              <p class="text-xs uppercase tracking-wider text-slate-400 mb-2">
+                Before · three copies of one seam
+              </p>
+              <pre class="mermaid" style="height: 240px">
+flowchart LR
+  cp[compile_pattern] --> m[regex.Matcher.compile]
+  cpp[compile_pattern_properties] --> m
+  cc[compile_check additionalProperties] --> m
+  cc -.dead branch.-> dup[maxLength / minLength]
+  classDef leak stroke:#f87171,stroke-width:2px
+  class dup leak</pre>
+            </div>
+            <div class="rounded-lg border border-slate-800 bg-slate-950 p-4">
+              <p class="text-xs uppercase tracking-wider text-emerald-400 mb-2">
+                After · one matcher seam
+              </p>
+              <pre class="mermaid" style="height: 240px">
+flowchart LR
+  cc[Keyword dispatch] --> em[compile_matcher]
+  em --> m[regex.Matcher.compile]
+  classDef deep fill:#1e293b,stroke:#34d399,stroke-width:3px
+  class em deep</pre>
+            </div>
+          </div>
+          <p>
+            <span class="text-slate-400">Problem:</span> ECMA-262 pattern compilation, unicodeRegExp
+            option translation and InvalidPattern-to-CompileError mapping repeat in three Keyword
+            arms; rule dispatch carries an unreachable duplicate limit arm and a vestigial recursion
+            path threaded through 15 compile functions without ever being read.
+          </p>
+          <p>
+            <span class="text-slate-400">Solution:</span> One internal matcher factory absorbs
+            option and error mapping; delete the unreachable arm and the unread recursion parameter.
+          </p>
+          <ul class="list-disc pl-5 text-sm text-slate-300">
+            <li>locality: regex failure semantics in one implementation</li>
+            <li>lean: removes duplicated error mapping and dead branch</li>
+            <li>interface unchanged for callers of compile</li>
+          </ul>
+        </article>
+
+        <article id="c4" class="rounded-lg border border-slate-800 bg-slate-900 p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-serif text-2xl text-slate-100">
+              Deepen the Validator seam and delete one-caller wrappers
+            </h2>
+            <span
+              class="text-xs px-2 py-1 rounded bg-emerald-950 border border-emerald-700 text-emerald-400"
+              >Strong</span
+            >
+          </div>
+          <p class="font-mono text-sm text-slate-400">
+            src/core.blood · src/types.blood · src/conformance.blood · src/runtime/regex.blood
+          </p>
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-lg border border-slate-800 bg-slate-950 p-4">
+              <p class="text-xs uppercase tracking-wider text-slate-400 mb-2">
+                Before · pass-through adapters
+              </p>
+              <pre class="mermaid" style="height: 250px">
+flowchart LR
+  co[conformance] --> core.new_ajv --> types.new_ajv
+  co --> types.compile_error_kind
+  co --> types.default_options
+  core.compile --> plan.compile
+  core.validate --> interp.run
+  classDef leak stroke:#f87171,stroke-width:2px
+  class core.new_ajv,types.new_ajv,core.compile,core.validate leak</pre>
+            </div>
+            <div class="rounded-lg border border-slate-800 bg-slate-950 p-4">
+              <p class="text-xs uppercase tracking-wider text-emerald-400 mb-2">
+                After · narrow deep core
+              </p>
+              <pre class="mermaid" style="height: 250px">flowchart LR
+  co[conformance] -->|Ajv options| C["core: Ajv, compile,<br/>validate, validate_schema"]
+  C --> plan.compile
+  C --> interp.run
+  classDef deep fill:#1e293b,stroke:#34d399,stroke-width:3px
+  class C deep</pre>
+            </div>
+          </div>
+          <p>
+            <span class="text-slate-400">Problem:</span> core.blood forwards constructor, compile
+            and validate calls while types.blood carries constructor and error-presentation helpers
+            that serve one caller each; deletion test shows these are pass-throughs, not complexity
+            concentrators.
+          </p>
+          <p>
+            <span class="text-slate-400">Solution:</span> Make core the single Validator/Ajv seam
+            that owns construction and error reporting, leave types as data definitions, and inline
+            the one-caller wrappers.
+          </p>
+          <ul class="list-disc pl-5 text-sm text-slate-300">
+            <li>deletion test pass: 7 shallow wrappers removed</li>
+            <li>locality: Ajv handle lifecycle lives in core</li>
+            <li>dependency direction: conformance depends on core only</li>
+            <li>binding count: 1 Validator adapter, direct wiring</li>
+          </ul>
+        </article>
+      </section>
+
+      <section
+        id="top-recommendation"
+        class="rounded-lg border border-emerald-700 bg-slate-900 p-6 space-y-2"
+      >
+        <h2 class="font-serif text-2xl text-slate-100">Top recommendation</h2>
+        <p>
+          Start with
+          <a class="text-emerald-400 underline" href="#c1">Deepen the validation Frame in interp</a
+          >: it removes the widest per-call interface in the codebase (7 threaded values, 26
+          repeated Validation error reports) and yields the most leverage and locality per line
+          changed. Follow with the resolve extraction, matcher seam, and wrapper collapse, verifying
+          the 799-case AJV oracle after each step.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>
