@@ -1,0 +1,666 @@
+namespace bajv.plan
+
+// Compiled-plan representation for a Draft-07 subset.
+// Each node/check carries the AJV `errSchemaPath` prefix so error objects get
+// AJV-identical `schemaPath` values without source text or code generation.
+// Deferred keywords (`pattern`, `format`, etc.) fail compilation under strict
+// schema options rather than being silently ignored; `pattern` awaits a
+// `pkg/regex` Dep that passes the repository's strict lint gate.
+
+@derive(Copy, Eq)
+pub enum JsonType {
+    Null,
+    Bool,
+    Number,
+    Integer,
+    Str,
+    Array,
+    Object,
+}
+
+pub fn json_type_of(v: std.json.Value) -> JsonType {
+    match v.kind() {
+        std.json.Kind.Null => JsonType.Null,
+        std.json.Kind.Bool => JsonType.Bool,
+        std.json.Kind.Number => {
+            if is_integer(v) {
+                JsonType.Integer
+            } else {
+                JsonType.Number
+            }
+        }
+        std.json.Kind.Str => JsonType.Str,
+        std.json.Kind.Array => JsonType.Array,
+        std.json.Kind.Object => JsonType.Object,
+    }
+}
+
+priv fn is_integer(v: std.json.Value) -> bool {
+    if v.as_f64() is .Some(x) {
+        return x % 1.0 == 0.0
+    }
+    false
+}
+
+pub fn type_name(t: JsonType) -> str {
+    match t {
+        JsonType.Null => "null",
+        JsonType.Bool => "boolean",
+        JsonType.Number => "number",
+        JsonType.Integer => "integer",
+        JsonType.Str => "string",
+        JsonType.Array => "array",
+        JsonType.Object => "object",
+    }
+}
+
+pub fn type_param(types: Vec<JsonType>) -> std.json.Value {
+    if types.len() == 1 {
+        return std.json.Value.Str { value: type_name(types[0]).clone() }
+    }
+    let names: Vec<str> = []
+    for t in types {
+        names.push(type_name(t))
+        continue()
+    }
+    std.json.Value.parse(std.json.encode(names)) ?? std.json.Value.Null
+}
+
+pub fn type_message(types: Vec<JsonType>) -> str {
+    let label = ""
+    for t in types {
+        if !label.is_empty() {
+            label.push(",")
+        }
+        label.push(type_name(t))
+        continue()
+    }
+    "must be ${label}"
+}
+
+pub fn escape_pointer(s: str) -> str {
+    s.replace("~", "~0").replace("/", "~1")
+}
+
+pub fn unescape_pointer(s: str) -> str {
+    s.replace("~1", "/").replace("~0", "~")
+}
+
+pub fn join_pointer(base: str, token: str) -> str {
+    "${base}/${escape_pointer(token)}"
+}
+
+// RFC 6901 pointer against the root schema; supports `#`, `#/definitions/...`, `#/$$defs/...`.
+pub fn resolve_pointer(root: std.json.Value, pointer: str) -> Option<std.json.Value> {
+    if pointer == "#" || pointer == "#/" || pointer.is_empty() {
+        return .Some(root.clone())
+    }
+    if !pointer.starts_with("#/") {
+        return .None
+    }
+    let parts = pointer.split("/")
+    let current = root.clone()
+    loop (i: u64 = 1) {
+        if i >= parts.len() {
+            break
+        }
+        let segment = unescape_pointer(parts[i])
+        if current.get_view(segment) is .Some(next) {
+            current = next.to_owned()
+        } else {
+            return .None
+        }
+        continue(i + 1)
+    }
+    .Some(current.clone())
+}
+
+pub enum Node {
+    Bool { value: bool, schema_path: str },
+    Schema { schema_path: str, checks: Vec<Check> },
+}
+
+@derive(Copy, Eq)
+pub enum LimitTarget {
+    StringChars,
+    ContainerLen,
+}
+
+pub enum AdditionalBehavior {
+    Skip,
+    Reject,
+    Subschema(Node),
+}
+
+pub enum Check {
+    Ref { node: Node },
+    Type { schema_path: str, types: Vec<JsonType>, label: str, type_param: std.json.Value },
+    Required { schema_path: str, names: Vec<str> },
+    Properties { schema_path: str, props: Vec<(str, Node)> },
+    AdditionalProperties { schema_path: str, defined: Vec<str>, behavior: AdditionalBehavior },
+    Const { schema_path: str, value: std.json.Value },
+    Enum { schema_path: str, values: Vec<std.json.Value> },
+    Number {
+        schema_path: str
+        keyword: str
+        comparison: str
+        limit: f64
+        limit_json: std.json.Value
+    },
+    Limit {
+        schema_path: str
+        keyword: str
+        limit: u64
+        limit_json: std.json.Value
+        target: LimitTarget
+        unit: str
+    },
+}
+
+pub struct Env {
+    pub root: std.json.Value
+    pub options: bajv.types.Options
+}
+
+// AJV rule order across group 0, number, string, array, object
+// (ajv/lib/vocabularies/draft7.ts, validation/index.ts, applicator/index.ts).
+priv fn check_order() -> Vec<str> {
+    [
+    "type",
+    "$$ref",
+    "const",
+    "enum",
+    "maximum",
+    "minimum",
+    "exclusiveMaximum",
+    "exclusiveMinimum",
+    "maxLength",
+    "minLength",
+    "pattern",
+    "maxItems",
+    "minItems",
+    "minProperties",
+    "maxProperties",
+    "required",
+    "additionalProperties",
+    "properties",
+    ]
+}
+
+priv fn is_annotation(key: str) -> bool {
+    key == "$$schema"
+    || key == "$$id"
+    || key == "id"
+    || key == "title"
+    || key == "description"
+    || key == "$$comment"
+    || key == "default"
+    || key == "examples"
+    || key == "definitions"
+    || key == "$$defs"
+    || key == "readOnly"
+    || key == "writeOnly"
+    || key == "contentEncoding"
+    || key == "contentMediaType"
+}
+
+priv fn contains_str(xs: Vec<str>, x: str) -> bool {
+    for y in xs {
+        if y == x {
+            return true
+        }
+        continue()
+    }
+    false
+}
+
+priv fn compile_type(
+env: Env,
+v: std.json.Value,
+schema_path: str
+) -> Check fails { bajv.types.CompileError } {
+    let types: Vec<JsonType> = []
+    if v.as_str() is .Some(name) {
+        match type_from_name(name) {
+            .Some(t) => types.push(t),
+            .None => fail bajv.types.CompileError.InvalidSchema {
+                message: "unknown type: ${name}",
+            },
+        }
+    } else if v.is_array() {
+        loop (i: u64 = 0) {
+            if i >= v.len() {
+                break
+            }
+            match v.at(i) ?? std.json.Value.Null {
+                std.json.Value.Str { value } => match type_from_name(value) {
+                    .Some(t) => types.push(t),
+                    .None => fail bajv.types.CompileError.InvalidSchema {
+                        message: "unknown type in type array",
+                    },
+                },
+                _ => fail bajv.types.CompileError.InvalidSchema {
+                    message: "type array must contain strings",
+                },
+            }
+            continue(i + 1)
+        }
+    } else {
+        fail bajv.types.CompileError.InvalidSchema {
+            message: "type must be string or array",
+        }
+    }
+    let label = type_message(types)
+    let param = type_param(types)
+    Check.Type {
+        schema_path: "${schema_path}/type",
+        types,
+        label,
+        type_param: param,
+    }
+}
+
+priv fn type_from_name(name: str) -> Option<JsonType> {
+    if name == "null" {
+        return .Some(JsonType.Null)
+    }
+    if name == "boolean" {
+        return .Some(JsonType.Bool)
+    }
+    if name == "number" {
+        return .Some(JsonType.Number)
+    }
+    if name == "integer" {
+        return .Some(JsonType.Integer)
+    }
+    if name == "string" {
+        return .Some(JsonType.Str)
+    }
+    if name == "array" {
+        return .Some(JsonType.Array)
+    }
+    if name == "object" {
+        return .Some(JsonType.Object)
+    }
+    .None
+}
+
+priv fn compile_ref(
+env: Env,
+v: std.json.Value,
+schema_path: str,
+visiting: Vec<str>
+) -> Check fails { bajv.types.CompileError } {
+    let target = match v.as_str() {
+        .Some(s) => s,
+        .None => fail bajv.types.CompileError.InvalidSchema {
+            message: "$$ref must be string",
+        },
+    }
+    let sch = match resolve_pointer(env.root, target) {
+        .Some(s) => s,
+        .None => fail bajv.types.CompileError.MissingRef { target: target.clone() },
+    }
+    if contains_str(visiting, target) {
+        fail bajv.types.CompileError.InvalidSchema {
+            message: "cyclic $$ref: ${target}",
+        }
+    }
+    let next_visiting = visiting.clone()
+    next_visiting.push(target.clone())
+    let node = compile_in(env, move sch, target, next_visiting)?
+    Check.Ref { node }
+}
+
+priv fn compile_required(v: std.json.Value, schema_path: str) -> Check fails { bajv.types.CompileError } {
+    let names: Vec<str> = []
+    if !v.is_array() {
+        fail bajv.types.CompileError.InvalidSchema {
+            message: "required must be array",
+        }
+    }
+    loop (i: u64 = 0) {
+        if i >= v.len() {
+            break
+        }
+        match v.at(i) ?? std.json.Value.Null {
+            std.json.Value.Str { value } => names.push(value),
+            _ => fail bajv.types.CompileError.InvalidSchema {
+                message: "required must contain strings",
+            },
+        }
+        continue(i + 1)
+    }
+    Check.Required {
+        schema_path: "${schema_path}/required",
+        names,
+    }
+}
+
+priv fn compile_properties(
+env: Env,
+move v: std.json.Value,
+schema_path: str,
+visiting: Vec<str>
+) -> Check fails { bajv.types.CompileError } {
+    let props: Vec<(str, Node)> = []
+    if !v.is_object() {
+        fail bajv.types.CompileError.InvalidSchema {
+            message: "properties must be object",
+        }
+    }
+    let (keys, values) = match v {
+        std.json.Value.Object { keys, values } => (keys, values),
+        _ => fail bajv.types.CompileError.InvalidSchema {
+            message: "properties must be object",
+        },
+    }
+    let base = join_pointer(schema_path, "properties")
+    loop (i: u64 = 0) {
+        if i >= keys.len() {
+            break
+        }
+        let key = keys[i].clone()
+        let sub_path = join_pointer(base, key)
+        let sub = compile_in(env, move values[i].clone(), sub_path, visiting)?
+        props.push((key, sub))
+        continue(i + 1)
+    }
+    Check.Properties {
+        schema_path: base,
+        props,
+    }
+}
+
+priv fn defined_properties(keys: buf<str>, values: buf<std.json.Value>) -> Vec<str> {
+    let names: Vec<str> = []
+    loop (i: u64 = 0) {
+        if i >= keys.len() {
+            break
+        }
+        if keys[i] == "properties" {
+            match values[i] {
+                std.json.Value.Object { keys: pkeys, .. } => loop (j: u64 = 0) {
+                    if j >= pkeys.len() {
+                        break
+                    }
+                    names.push(pkeys[j].clone())
+                    continue(j + 1)
+                },
+                _ => (),
+            }
+        }
+        continue(i + 1)
+    }
+    names
+}
+
+priv fn compile_additional(
+env: Env,
+move v: std.json.Value,
+schema_path: str,
+move defined: Vec<str>,
+visiting: Vec<str>
+) -> Check fails { bajv.types.CompileError } {
+    let behavior = match v {
+        std.json.Value.Bool { value: true } => AdditionalBehavior.Skip,
+        std.json.Value.Bool { value: false } => AdditionalBehavior.Reject,
+        other => {
+            let sub_path = join_pointer(schema_path, "additionalProperties")
+            AdditionalBehavior.Subschema(compile_in(env, move other, sub_path, visiting)?)
+        }
+    }
+    Check.AdditionalProperties {
+        schema_path: join_pointer(schema_path, "additionalProperties"),
+        defined,
+        behavior,
+    }
+}
+
+priv fn compile_number(
+move v: std.json.Value,
+schema_path: str,
+keyword: str,
+comparison: str
+) -> Check fails { bajv.types.CompileError } {
+    let limit = match v.as_f64() {
+        .Some(n) => n,
+        .None => fail bajv.types.CompileError.InvalidSchema {
+            message: "${keyword} must be number",
+        },
+    }
+    Check.Number {
+        schema_path: join_pointer(schema_path, keyword),
+        keyword: keyword.clone(),
+        comparison: comparison.clone(),
+        limit,
+        limit_json: v,
+    }
+}
+
+priv fn compile_limit(
+move v: std.json.Value,
+schema_path: str,
+keyword: str
+) -> Check fails { bajv.types.CompileError } {
+    let limit = match v.as_u64() {
+        .Some(n) => n,
+        .None => fail bajv.types.CompileError.InvalidSchema {
+            message: "${keyword} must be non-negative integer",
+        },
+    }
+    let (target, unit) = if keyword == "minLength" || keyword == "maxLength" {
+        (LimitTarget.StringChars, "characters")
+    } else if keyword == "minProperties" || keyword == "maxProperties" {
+        (LimitTarget.ContainerLen, "properties")
+    } else {
+        (LimitTarget.ContainerLen, "items")
+    }
+    Check.Limit {
+        schema_path: join_pointer(schema_path, keyword),
+        keyword: keyword.clone(),
+        limit,
+        limit_json: v,
+        target,
+        unit,
+    }
+}
+
+priv fn compile_enum(v: std.json.Value, schema_path: str) -> Check fails { bajv.types.CompileError } {
+    let values: Vec<std.json.Value> = []
+    if !v.is_array() || v.len() == 0 {
+        fail bajv.types.CompileError.InvalidSchema {
+            message: "enum must have non-empty array",
+        }
+    }
+    loop (i: u64 = 0) {
+        if i >= v.len() {
+            break
+        }
+        values.push(v.at(i) ?? std.json.Value.Null)
+        continue(i + 1)
+    }
+    Check.Enum {
+        schema_path: join_pointer(schema_path, "enum"),
+        values,
+    }
+}
+
+priv fn compile_check(
+env: Env,
+key: str,
+move v: std.json.Value,
+schema_path: str,
+defined: Vec<str>,
+visiting: Vec<str>
+) -> Check fails { bajv.types.CompileError } {
+    if key == "type" {
+        return compile_type(env, v, schema_path)?
+    }
+    if key == "$$ref" {
+        return compile_ref(env, v, schema_path, visiting)?
+    }
+    if key == "const" {
+        return Check.Const {
+            schema_path: join_pointer(schema_path, "const"),
+            value: v,
+        }
+    }
+    if key == "enum" {
+        return compile_enum(v, schema_path)?
+    }
+    if key == "maximum" {
+        return compile_number(v, schema_path, "maximum", "<=")?
+    }
+    if key == "minimum" {
+        return compile_number(v, schema_path, "minimum", ">=")?
+    }
+    if key == "exclusiveMaximum" {
+        return compile_number(v, schema_path, "exclusiveMaximum", "<")?
+    }
+    if key == "exclusiveMinimum" {
+        return compile_number(v, schema_path, "exclusiveMinimum", ">")?
+    }
+    if key == "maxLength" {
+        return compile_limit(v, schema_path, "maxLength")?
+    }
+    if key == "minLength" {
+        return compile_limit(v, schema_path, "minLength")?
+    }
+    // Deferred: `pattern` needs pkg/regex via Dep; never silently ignore it.
+    if key == "pattern" {
+        fail bajv.types.CompileError.Unsupported { keyword: key.clone() }
+    }
+    if key == "maxItems" {
+        return compile_limit(v, schema_path, "maxItems")?
+    }
+    if key == "minItems" {
+        return compile_limit(v, schema_path, "minItems")?
+    }
+    if key == "minProperties" {
+        return compile_limit(v, schema_path, "minProperties")?
+    }
+    if key == "maxProperties" {
+        return compile_limit(v, schema_path, "maxProperties")?
+    }
+    if key == "required" {
+        return compile_required(v, schema_path)?
+    }
+    if key == "additionalProperties" {
+        return compile_additional(env, v, schema_path, defined.clone(), visiting)?
+    }
+    if key == "properties" {
+        return compile_properties(env, v, schema_path, visiting)?
+    }
+    fail bajv.types.CompileError.Unsupported { keyword: key.clone() }
+}
+
+priv fn compile_in(
+env: Env,
+move schema: std.json.Value,
+schema_path: str,
+visiting: Vec<str>
+) -> Node fails { bajv.types.CompileError } {
+    match move schema {
+        std.json.Value.Bool { value } => Node.Bool { value, schema_path: schema_path.clone() },
+        std.json.Value.Object { keys, values } => {
+            let order = check_order()
+            let defined = defined_properties(keys, values)
+            let checks: Vec<Check> = []
+            for k in order {
+                let key = k.clone()
+                let idx: u64 = 0
+                let found = false
+                loop (i: u64 = 0) {
+                    if i >= keys.len() {
+                        break
+                    }
+                    if keys[i] == key {
+                        idx = i
+                        found = true
+                        break
+                    }
+                    continue(i + 1)
+                }
+                if found {
+                    checks.push(compile_check(
+                    env,
+                    key,
+                    values[idx].clone(),
+                    schema_path,
+                    defined,
+                    visiting,
+                    )?)
+                }
+                continue()
+            }
+            if env.options.strict_schema {
+                loop (i: u64 = 0) {
+                    if i >= keys.len() {
+                        break
+                    }
+                    let key = keys[i].clone()
+                    if !is_annotation(key) && !contains_str(order, key) {
+                        fail bajv.types.CompileError.Unsupported { keyword: key }
+                    }
+                    continue(i + 1)
+                }
+            }
+            Node.Schema { schema_path: schema_path.clone(), checks }
+        }
+        _ => fail bajv.types.CompileError.InvalidSchema {
+            message: "schema must be object or boolean",
+        },
+    }
+}
+
+pub fn compile(
+move root: std.json.Value,
+move schema: std.json.Value,
+schema_path: str,
+options: bajv.types.Options
+) -> Node fails { bajv.types.CompileError } {
+    let env = Env { root, options: options.clone() }
+    compile_in(env, move schema, schema_path, [])?
+}
+
+test "type names and params" {
+    assert type_name(JsonType.Integer) == "integer"
+    let param = type_param([JsonType.Str, JsonType.Null])
+    assert param.encode() == r#"["string","null"]"#
+}
+
+test "pointer escape and resolve" {
+    assert escape_pointer("a/b~c") == "a~1b~0c"
+    let root = std.json.Value.parse(r#"{"definitions":{"a/b":{"type":"string"}}}"#)?
+    let found = resolve_pointer(root, "#/definitions/a~1b")
+    assert found is .Some(v) && v.get_view("type") is .Some(_)
+    let missing = resolve_pointer(std.json.Value.parse("{}")?, "#/$$defs/x")
+    assert missing.is_none()
+}
+
+test "compile checks AJV order" {
+    let schema = std.json.Value.parse(r#"{"required":["a"],"properties":{"a":{"type":"string"}}}"#)?
+    let node = compile(std.json.Value.parse("{}")?, schema, "#", bajv.types.default_options())?
+    match node {
+        Node.Schema { checks, .. } => {
+            assert checks[0] is Check.Required { .. }
+            assert checks[1] is Check.Properties { .. }
+        }
+        _ => assert false,
+    }
+}
+
+test "compile rejects unsupported keyword in strict mode" {
+    let schema = std.json.Value.parse(r#"{"pattern":"^a"}"#)?
+    let err = try {
+        let _ = compile(std.json.Value.parse("{}")?, schema, "#", bajv.types.default_options())?
+        false
+    } catch {
+        bajv.types.CompileError.Unsupported { keyword } => keyword == "pattern",
+        bajv.types.CompileError.InvalidSchema { .. } => false,
+        bajv.types.CompileError.MissingRef { .. } => false,
+        std.json.Bad { .. } => false,
+    }
+    assert err
+}

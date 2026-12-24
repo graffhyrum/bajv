@@ -12,6 +12,20 @@ pub fn ucs2length(s: str) -> u64 {
     len
 }
 
+// AJV's `unicode: false` branch uses JS `.length` (UTF-16 code units).
+pub fn js_string_length(s: str) -> u64 {
+    let len: u64 = 0
+    for c in s.chars() {
+        if c > 0xFFFF {
+            len += 2
+        } else {
+            len += 1
+        }
+        continue()
+    }
+    len
+}
+
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
     let args = std.os.args()
     if args.len() < 1 {
@@ -27,4 +41,5 @@ test "ucs2length counts Unicode code points like AJV" {
     assert ucs2length("abc") == 3
     assert ucs2length("\u{1F600}") == 1
     assert ucs2length("a\u{1F600}b") == 3
+    assert js_string_length("a\u{1F600}b") == 4
 }

@@ -1,0 +1,287 @@
+namespace bajv.types
+
+// AJV 8.20.0 public options, with the defaults from core.ts:242-268.
+// Fields use snake_case internally; options_from_json maps AJV camelCase keys.
+pub struct Options {
+    pub strict: bool = true
+    pub strict_schema: bool = true
+    pub strict_numbers: bool = true
+    pub strict_types: bool = false
+    pub strict_types_log: bool = true
+    pub strict_tuples: bool = false
+    pub strict_tuples_log: bool = true
+    pub strict_required: bool = false
+    pub allow_union_types: bool = false
+    pub validate_formats: bool = true
+    pub data: bool = false
+    pub all_errors: bool = false
+    pub verbose: bool = false
+    pub discriminator: bool = false
+    pub unicode_reg_exp: bool = true
+    pub unicode: bool = true
+    pub meta: bool = true
+    pub messages: bool = true
+    pub schema_id: str = "$$id"
+    pub add_used_schema: bool = true
+    pub validate_schema: bool = true
+    pub loop_required: u64 = 200
+    pub loop_enum: u64 = 200
+    pub own_properties: bool = false
+    pub inline_refs: bool = true
+    pub unevaluated: bool = false
+    pub dynamic_ref: bool = false
+    pub jtd: bool = false
+    pub int32range: bool = true
+    pub multiple_of_precision: Option<u8> = .None
+}
+
+pub fn default_options() -> Options {
+    Options {}
+}
+
+priv fn flag_in(obj: std.json.Value, ajv_key: str, field_key: str) -> Option<bool> {
+    if obj.get_view(ajv_key) is .Some(v) {
+        if v.as_bool() is .Some(b) {
+            return .Some(b)
+        }
+    }
+    if obj.get_view(field_key) is .Some(v) {
+        if v.as_bool() is .Some(b) {
+            return .Some(b)
+        }
+    }
+    .None
+}
+
+priv fn num_in(obj: std.json.Value, ajv_key: str, field_key: str) -> Option<u64> {
+    if obj.get_view(ajv_key) is .Some(v) {
+        if v.as_u64() is .Some(n) {
+            return .Some(n)
+        }
+    }
+    if obj.get_view(field_key) is .Some(v) {
+        if v.as_u64() is .Some(n) {
+            return .Some(n)
+        }
+    }
+    .None
+}
+
+pub fn options_from_json(obj: std.json.Value) -> Options {
+    let o = Options {}
+    if flag_in(obj, "strict", "strict") is .Some(b) {
+        o.strict = b
+        o.strict_schema = b
+        o.strict_numbers = b
+        o.strict_types = b
+        o.strict_types_log = false
+        o.strict_tuples = b
+        o.strict_tuples_log = false
+        o.strict_required = b
+    }
+    if flag_in(obj, "strictSchema", "strict_schema") is .Some(b) {
+        o.strict_schema = b
+    }
+    if flag_in(obj, "strictNumbers", "strict_numbers") is .Some(b) {
+        o.strict_numbers = b
+    }
+    if flag_in(obj, "strictTypes", "strict_types") is .Some(b) {
+        o.strict_types = b
+        o.strict_types_log = false
+    }
+    if obj.get_view("strictTypes") is .Some(v) {
+        if v.as_str() is .Some(s) {
+            if s == "log" {
+                o.strict_types = false
+                o.strict_types_log = true
+            }
+        }
+    }
+    if flag_in(obj, "strictRequired", "strict_required") is .Some(b) {
+        o.strict_required = b
+    }
+    if flag_in(obj, "allowUnionTypes", "allow_union_types") is .Some(b) {
+        o.allow_union_types = b
+    }
+    if flag_in(obj, "validateFormats", "validate_formats") is .Some(b) {
+        o.validate_formats = b
+    }
+    if flag_in(obj, "$$data", "data") is .Some(b) {
+        o.data = b
+    }
+    if flag_in(obj, "allErrors", "all_errors") is .Some(b) {
+        o.all_errors = b
+    }
+    if flag_in(obj, "verbose", "verbose") is .Some(b) {
+        o.verbose = b
+    }
+    if flag_in(obj, "discriminator", "discriminator") is .Some(b) {
+        o.discriminator = b
+    }
+    if flag_in(obj, "unicodeRegExp", "unicode_reg_exp") is .Some(b) {
+        o.unicode_reg_exp = b
+    }
+    if flag_in(obj, "unicode", "unicode") is .Some(b) {
+        o.unicode = b
+    }
+    if flag_in(obj, "meta", "meta") is .Some(b) {
+        o.meta = b
+    }
+    if flag_in(obj, "messages", "messages") is .Some(b) {
+        o.messages = b
+    }
+    if obj.get_view("schemaId") is .Some(v) {
+        if v.as_str() is .Some(s) {
+            if s == "id" || s == "$$id" {
+                o.schema_id = s.clone()
+            }
+        }
+    }
+    if flag_in(obj, "addUsedSchema", "add_used_schema") is .Some(b) {
+        o.add_used_schema = b
+    }
+    if flag_in(obj, "validateSchema", "validate_schema") is .Some(b) {
+        o.validate_schema = b
+    }
+    if flag_in(obj, "inlineRefs", "inline_refs") is .Some(b) {
+        o.inline_refs = b
+    }
+    if flag_in(obj, "unevaluated", "unevaluated") is .Some(b) {
+        o.unevaluated = b
+    }
+    if flag_in(obj, "dynamicRef", "dynamic_ref") is .Some(b) {
+        o.dynamic_ref = b
+    }
+    if flag_in(obj, "jtd", "jtd") is .Some(b) {
+        o.jtd = b
+    }
+    if flag_in(obj, "ownProperties", "own_properties") is .Some(b) {
+        o.own_properties = b
+    }
+    if num_in(obj, "loopRequired", "loop_required") is .Some(n) {
+        o.loop_required = n
+    }
+    if num_in(obj, "loopEnum", "loop_enum") is .Some(n) {
+        o.loop_enum = n
+    }
+    o
+}
+
+pub fn empty_params() -> std.json.Value {
+    std.json.Value.parse("{}") ?? std.json.Value.Null
+}
+
+// AJV ErrorObject fields (ajv/lib/types/index.ts:86-99).
+pub struct ErrorObject {
+    pub instancePath: str = ""
+    pub schemaPath: str = ""
+    pub keyword: str = ""
+    pub params: std.json.Value = empty_params()
+    pub message: Option<str> = .None
+    pub schema: Option<std.json.Value> = .None
+    pub data: Option<std.json.Value> = .None
+}
+
+pub fn ErrorObject.new(
+move instancePath: str,
+move schemaPath: str,
+move keyword: str,
+move params: std.json.Value,
+move message: Option<str>,
+move verbose_schema: Option<std.json.Value>,
+move verbose_data: Option<std.json.Value>
+) -> ErrorObject {
+    ErrorObject {
+        instancePath,
+        schemaPath,
+        keyword,
+        params,
+        message,
+        schema: verbose_schema,
+        data: verbose_data,
+    }
+}
+
+pub fn error_to_json(e: ErrorObject, options: Options) -> std.json.Value {
+    let out = std.json.object()
+    out.push("keyword", std.json.Value.Str { value: e.keyword.clone() })
+    out.push("instancePath", std.json.Value.Str { value: e.instancePath.clone() })
+    out.push("schemaPath", std.json.Value.Str { value: e.schemaPath.clone() })
+    out.push("params", e.params)
+    if options.messages {
+        if e.message is .Some(m) {
+            out.push("message", std.json.Value.Str { value: m.clone() })
+        }
+    }
+    if options.verbose {
+        if e.schema is .Some(s) {
+            out.push("schema", s)
+        }
+        if e.data is .Some(d) {
+            out.push("data", d)
+        }
+    }
+    out.finish()
+}
+
+// AJV errorsText (core.ts:655-663).
+pub fn errors_text(errors: Vec<ErrorObject>, separator: str, data_var: str) -> str {
+    if errors.is_empty() {
+        return "No errors"
+    }
+    let out = ""
+    for e in errors {
+        if !out.is_empty() {
+            out.push(separator)
+        }
+        let msg = match e.message {
+            .Some(m) => m.clone(),
+            .None => "",
+        }
+        out.push("${data_var}${e.instancePath} ${msg}")
+        continue()
+    }
+    out
+}
+
+pub enum CompileError {
+    InvalidSchema { message: str },
+    Unsupported { keyword: str },
+    MissingRef { target: str },
+}
+
+pub fn compile_error_kind(e: CompileError) -> str {
+    match e {
+        .InvalidSchema { .. } => "Error",
+        .Unsupported { .. } => "UnsupportedKeywordError",
+        .MissingRef { .. } => "MissingRefError",
+    }
+}
+
+pub fn compile_error_message(e: CompileError) -> str {
+    match e {
+        .InvalidSchema { message } => message.clone(),
+        .Unsupported { keyword } => "unsupported keyword: ${keyword}",
+        .MissingRef { target } => "can't resolve reference ${target}",
+    }
+}
+
+// AJV instance state (core.ts:276-292), including schema registry and
+// placeholder registries for custom formats and keywords.
+pub struct Ajv {
+    pub options: Options
+    pub root_schemas: Map<str, std.json.Value>
+    pub formats: Map<str, str>
+    pub keywords: Vec<str>
+    pub errors: Vec<ErrorObject>
+}
+
+pub fn new_ajv(options: Options) -> Ajv {
+    Ajv {
+        options: options.clone(),
+        root_schemas: Map.new<str, std.json.Value>(),
+        formats: Map.new<str, str>(),
+        keywords: [],
+        errors: [],
+    }
+}

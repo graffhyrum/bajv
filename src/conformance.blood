@@ -1,0 +1,132 @@
+namespace bajv.conformance
+
+// Minimal NDJSON conformance runner: each stdin line is
+// {"schema": ..., "data": ..., "options": {...}}; each stdout line is an
+// AJV-shaped canonical outcome with `valid`, `errors` and `errorsText`.
+// It also wires every public core function into the production binary.
+
+priv fn outcome(
+valid: bool,
+errors: Vec<bajv.types.ErrorObject>,
+opts: bajv.types.Options
+) -> std.json.Value {
+    let arr: Vec<std.json.Value> = []
+    for e in errors {
+        arr.push(bajv.types.error_to_json(e, opts))
+        continue()
+    }
+    let error_field = if arr.is_empty() {
+        std.json.Value.Null
+    } else {
+        std.json.Value.parse(std.json.encode(arr)) ?? std.json.Value.Null
+    }
+    let text = bajv.types.errors_text(errors, ", ", "data")
+    let o = std.json.object()
+    o.push("valid", std.json.Value.Bool { value: valid })
+    o.push("errors", error_field)
+    o.push("errorsText", std.json.Value.Str { value: text })
+    o.finish()
+}
+
+priv fn compile_failure(err: bajv.types.CompileError) -> std.json.Value {
+    let o = std.json.object()
+    let c = std.json.object()
+    c.push("ok", std.json.Value.Bool { value: false })
+    c.push("kind", std.json.Value.Str { value: bajv.types.compile_error_kind(err) })
+    c.push("message", std.json.Value.Str { value: bajv.types.compile_error_message(err) })
+    o.push("compile", c.finish())
+    o.finish()
+}
+
+priv fn add_initial_formats(
+move initial: bajv.types.Ajv,
+line: std.json.Value
+) -> bajv.types.Ajv {
+    let current = initial
+    if line.get_view("formats") is .Some(fmts) && fmts.is_array() {
+        loop (i: u64 = 0) {
+            if i >= fmts.len() {
+                break
+            }
+            let name = fmts.at(i) ?? std.json.Value.Null
+            if name.as_str() is .Some(n) {
+                current = bajv.core.add_format(move current, n.clone(), "registered")
+            }
+            continue(i + 1)
+        }
+    }
+    current
+}
+
+priv fn add_initial_schemas(
+move initial: bajv.types.Ajv,
+line: std.json.Value
+) -> bajv.types.Ajv {
+    let current = initial
+    if line.get_view("schemas") is .Some(schemas) {
+        match schemas {
+            std.json.Value.Object { keys, values } => loop (i: u64 = 0) {
+                if i >= keys.len() {
+                    break
+                }
+                current = bajv.core.add_schema(move current, keys[i].clone(), values[i].clone())
+                continue(i + 1)
+            },
+            _ => (),
+        }
+    }
+    current
+}
+
+priv fn run_line(line: str, mut out: std.bytes.Bytes) {
+    let parsed = try {
+        std.json.Value.parse(line)?
+    } catch {
+        std.json.Bad { .. } => {
+            out.push_str(r#"{"compile":{"ok":false,"kind":"BadJson","message":"bad input line"}}"#)
+            out.push_byte('\n')
+            return
+        }
+    }
+    let options = match parsed.get_view("options") {
+        .Some(o) => bajv.types.options_from_json(o),
+        .None => bajv.types.default_options(),
+    }
+    let ajv = bajv.core.new_ajv(options)
+    let ajv = add_initial_formats(move ajv, parsed)
+    let ajv = add_initial_schemas(move ajv, parsed)
+    let schema = parsed.get_view("schema") ?? std.json.Value.Null
+    let data = parsed.get_view("data") ?? std.json.Value.Null
+    let record = try {
+        outcome(bajv.core.validate_schema(mut ajv, schema.clone(), data.clone())?, ajv.errors, options)
+    } catch {
+        err => compile_failure(err),
+    }
+    out.push_str(std.json.encode(record))
+    out.push_byte('\n')
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    let input = try {
+        let b = std.bytes.Bytes.new()
+        while std.sys.Stdio.read_in(mut b)? > 0 {}
+        std.text.from_utf8_lossy(b.view_of())
+    } catch {
+        std.sys.IoError { .. } => return 1,
+    }
+    let out = std.bytes.Bytes.new()
+    for line in input.split("\n") {
+        let trimmed = line.trim()
+        if trimmed.is_empty() {
+            continue()
+        }
+        run_line(trimmed, mut out)
+        continue()
+    }
+    let _ = try {
+        std.sys.Stdio.write_out(out.view_of())?
+    } catch {
+        std.sys.IoError { .. } => return 1,
+    }
+    0
+}

@@ -1,0 +1,402 @@
+namespace bajv.interp
+
+pub struct Frame {
+    pub errors: Vec<bajv.types.ErrorObject>
+    pub all_errors: bool
+}
+
+pub fn Frame.new(options: bajv.types.Options) -> Frame {
+    Frame {
+        errors: [],
+        all_errors: options.all_errors,
+    }
+}
+
+priv fn obj1(key: str, move value: std.json.Value) -> std.json.Value {
+    let o = std.json.object()
+    o.push(key, value)
+    o.finish()
+}
+
+priv fn obj2(
+key1: str,
+move value1: std.json.Value,
+key2: str,
+move value2: std.json.Value
+) -> std.json.Value {
+    let o = std.json.object()
+    o.push(key1, value1)
+    o.push(key2, value2)
+    o.finish()
+}
+
+priv fn has_str(xs: Vec<str>, x: str) -> bool {
+    for y in xs {
+        if y == x {
+            return true
+        }
+        continue()
+    }
+    false
+}
+
+priv fn report(
+mut frame: Frame,
+opts: bajv.types.Options,
+move instancePath: str,
+move schemaPath: str,
+move keyword: str,
+move params: std.json.Value,
+move message: str,
+move schema: Option<std.json.Value>,
+move data: Option<std.json.Value>
+) {
+    let msg = if opts.messages {
+        Option.Some(message)
+    } else {
+        Option.None<str>
+    }
+    let sch = if opts.verbose { schema } else { Option.None<std.json.Value> }
+    let dat = if opts.verbose { data } else { Option.None<std.json.Value> }
+    frame.errors.push(bajv.types.ErrorObject.new(
+    move instancePath,
+    move schemaPath,
+    move keyword,
+    move params,
+    msg,
+    sch,
+    dat,
+    ))
+}
+
+priv fn number_text(n: f64) -> str {
+    let s = std.text.show(n)
+    if s.ends_with(".0") {
+        return s[0..s.len() - 2].clone()
+    }
+    s
+}
+
+priv fn number_fails(comparison: str, x: f64, limit: f64) -> bool {
+    if comparison == "<=" {
+        return x > limit
+    }
+    if comparison == ">=" {
+        return x < limit
+    }
+    if comparison == "<" {
+        return x >= limit
+    }
+    x <= limit
+}
+
+priv fn limit_fails(keyword: str, len: u64, limit: u64) -> bool {
+    if keyword == "maxLength" || keyword == "maxItems" || keyword == "maxProperties" {
+        return len > limit
+    }
+    len < limit
+}
+
+priv fn required_schema(names: Vec<str>) -> Option<std.json.Value> {
+    Option.Some(std.json.Value.parse(std.json.encode(names)) ?? std.json.Value.Null)
+}
+
+priv fn validate_check(
+mut frame: Frame,
+check: bajv.plan.Check,
+data: std.json.Value,
+instance_path: str,
+opts: bajv.types.Options
+) {
+    let verbose_data = if opts.verbose {
+        Option.Some(data.clone())
+    } else {
+        Option.None<std.json.Value>
+    }
+    match check {
+        bajv.plan.Check.Ref { node } => {
+            validate_node(mut frame, node, data, instance_path, opts)
+        }
+        bajv.plan.Check.Type {
+            schema_path,
+            types,
+            label,
+            type_param,
+        } => {
+            let actual = bajv.plan.json_type_of(data)
+            let ok = for t in types {
+                if actual == t {
+                    break true
+                }
+                continue()
+            } else {
+                false
+            }
+            if !ok {
+                report(
+                mut frame,
+                opts,
+                instance_path.clone(),
+                schema_path.clone(),
+                "type",
+                obj1("type", type_param.clone()),
+                label.clone(),
+                .Some(type_param.clone()),
+                verbose_data,
+                )
+            }
+        }
+        bajv.plan.Check.Required {
+            schema_path,
+            names,
+        } => {
+            for name in names {
+                if data.get_view(name) is .None {
+                    report(
+                    mut frame,
+                    opts,
+                    instance_path.clone(),
+                    schema_path.clone(),
+                    "required",
+                    obj1("missingProperty", std.json.Value.Str { value: name.clone() }),
+                    "must have required property '${name}'",
+                    required_schema(names),
+                    .Some(data.clone()),
+                    )
+                    if !frame.all_errors {
+                        break
+                    }
+                }
+                continue()
+            }
+        }
+        bajv.plan.Check.Properties { props } => {
+            for pair in props {
+                if data.get_view(pair.0) is .Some(child) {
+                    let child_path = bajv.plan.join_pointer(instance_path, pair.0)
+                    validate_node(mut frame, pair.1, child, child_path, opts)
+                    if !frame.all_errors && !frame.errors.is_empty() {
+                        break
+                    }
+                }
+                continue()
+            }
+        }
+        bajv.plan.Check.AdditionalProperties {
+            schema_path,
+            defined,
+            behavior,
+        } => {
+            let owned = data.clone()
+            let (keys, values) = match owned {
+                std.json.Value.Object { keys, values } => (keys, values),
+                _ => return,
+            }
+            loop (i: u64 = 0) {
+                if i >= keys.len() {
+                    break
+                }
+                let key = keys[i].clone()
+                if !has_str(defined, key) {
+                    match behavior {
+                        bajv.plan.AdditionalBehavior.Skip => (),
+                        bajv.plan.AdditionalBehavior.Reject => {
+                            report(
+                            mut frame,
+                            opts,
+                            instance_path.clone(),
+                            schema_path.clone(),
+                            "additionalProperties",
+                            obj1(
+                            "additionalProperty",
+                            std.json.Value.Str { value: key.clone() },
+                            ),
+                            "must NOT have additional properties",
+                            .Some(std.json.Value.Bool { value: false }),
+                            .Some(data.clone()),
+                            )
+                            if !frame.all_errors {
+                                break
+                            }
+                        }
+                        bajv.plan.AdditionalBehavior.Subschema(sub) => {
+                            let child_path = bajv.plan.join_pointer(instance_path, key)
+                            validate_node(mut frame, sub, values[i], child_path, opts)
+                            if !frame.all_errors && !frame.errors.is_empty() {
+                                break
+                            }
+                        }
+                    }
+                }
+                continue(i + 1)
+            }
+        }
+        bajv.plan.Check.Const {
+            schema_path,
+            value,
+        } => {
+            if !bajv.runtime.equal.equal(data.clone(), value.clone()) {
+                report(
+                mut frame,
+                opts,
+                instance_path.clone(),
+                schema_path.clone(),
+                "const",
+                obj1("allowedValue", value.clone()),
+                "must be equal to constant",
+                .Some(value.clone()),
+                verbose_data,
+                )
+            }
+        }
+        bajv.plan.Check.Enum {
+            schema_path,
+            values,
+        } => {
+            let ok = for candidate in values {
+                if bajv.runtime.equal.equal(data.clone(), candidate.clone()) {
+                    break true
+                }
+                continue()
+            } else {
+                false
+            }
+            if !ok {
+                let allowed = std.json.Value.parse(std.json.encode(values.clone()))
+                ?? std.json.Value.Null
+                report(
+                mut frame,
+                opts,
+                instance_path.clone(),
+                schema_path.clone(),
+                "enum",
+                obj1("allowedValues", allowed.clone()),
+                "must be equal to one of the allowed values",
+                .Some(allowed),
+                verbose_data,
+                )
+            }
+        }
+        bajv.plan.Check.Number {
+            schema_path,
+            keyword,
+            comparison,
+            limit,
+            limit_json,
+        } => {
+            if data.as_f64() is .Some(x) && number_fails(comparison, x, limit) {
+                let message = "must be ${comparison} ${number_text(limit)}"
+                report(
+                mut frame,
+                opts,
+                instance_path.clone(),
+                schema_path.clone(),
+                keyword.clone(),
+                obj2(
+                "comparison",
+                std.json.Value.Str { value: comparison.clone() },
+                "limit",
+                limit_json.clone(),
+                ),
+                message,
+                .Some(limit_json.clone()),
+                verbose_data,
+                )
+            }
+        }
+        bajv.plan.Check.Limit {
+            schema_path,
+            keyword,
+            limit,
+            limit_json,
+            target,
+            unit,
+        } => {
+            let applies = match target {
+                bajv.plan.LimitTarget.StringChars => data.is_str(),
+                bajv.plan.LimitTarget.ContainerLen => data.is_array() || data.is_object(),
+            }
+            if applies {
+                let len = match target {
+                    bajv.plan.LimitTarget.StringChars => {
+                        let s = data.as_str() ?? ""
+                        if opts.unicode {
+                            bajv.runtime.ucs2length.ucs2length(s)
+                        } else {
+                            bajv.runtime.ucs2length.js_string_length(s)
+                        }
+                    }
+                    bajv.plan.LimitTarget.ContainerLen => data.len(),
+                }
+                if limit_fails(keyword, len, limit) {
+                    let comp = if keyword.starts_with("max") {
+                        "more"
+                    } else {
+                        "fewer"
+                    }
+                    let message = "must NOT have ${comp} than ${limit} ${unit}"
+                    report(
+                    mut frame,
+                    opts,
+                    instance_path.clone(),
+                    schema_path.clone(),
+                    keyword.clone(),
+                    obj1("limit", limit_json.clone()),
+                    message,
+                    .Some(limit_json.clone()),
+                    verbose_data,
+                    )
+                }
+            }
+        }
+
+    }
+}
+
+priv fn validate_node(
+mut frame: Frame,
+node: bajv.plan.Node,
+data: std.json.Value,
+instance_path: str,
+opts: bajv.types.Options
+) {
+    match node {
+        bajv.plan.Node.Bool { value, schema_path } => {
+            if !value {
+                report(
+                mut frame,
+                opts,
+                instance_path.clone(),
+                "${schema_path}/false schema",
+                "false schema",
+                bajv.types.empty_params(),
+                "boolean schema is false",
+                .Some(std.json.Value.Bool { value: false }),
+                .Some(data.clone()),
+                )
+            }
+        }
+        bajv.plan.Node.Schema { checks, .. } => {
+            loop (i: u64 = 0) {
+                if i >= checks.len() {
+                    break
+                }
+                if !frame.all_errors && !frame.errors.is_empty() {
+                    break
+                }
+                validate_check(mut frame, checks[i], data, instance_path, opts)
+                continue(i + 1)
+            }
+        }
+    }
+}
+
+pub fn run(
+node: bajv.plan.Node,
+data: std.json.Value,
+options: bajv.types.Options
+) -> Vec<bajv.types.ErrorObject> {
+    let frame = Frame.new(options)
+    validate_node(mut frame, node, data, "", options)
+    frame.errors
+}

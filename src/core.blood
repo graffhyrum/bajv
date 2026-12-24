@@ -1,0 +1,67 @@
+namespace bajv.core
+
+// Public API entry points. A `Schema` is any `std.json.Value` (object or boolean),
+// mirroring AJV's `AnySchema`; `Ajv` owns options, schema/format/keyword registries
+// and the errors from its last validation.
+
+pub fn new_ajv(options: bajv.types.Options) -> bajv.types.Ajv {
+    bajv.types.new_ajv(options)
+}
+
+pub fn add_format(
+move ajv: bajv.types.Ajv,
+move name: str,
+move definition: str
+) -> bajv.types.Ajv {
+    ajv.formats.insert(name, definition)
+    ajv
+}
+
+pub fn add_schema(
+move ajv: bajv.types.Ajv,
+move key: str,
+move schema: std.json.Value
+) -> bajv.types.Ajv {
+    ajv.root_schemas.insert(key, schema)
+    ajv
+}
+
+pub struct Validator {
+    pub root: std.json.Value
+    pub options: bajv.types.Options
+    pub plan: bajv.plan.Node
+    pub errors: Vec<bajv.types.ErrorObject>
+}
+
+pub fn compile(
+ajv: bajv.types.Ajv,
+move schema: std.json.Value
+) -> Validator fails { bajv.types.CompileError } {
+    let options = ajv.options.clone()
+    let root = schema.clone()
+    let plan = bajv.plan.compile(move root.clone(), move schema, "#", options)?
+    Validator {
+        root,
+        options,
+        plan,
+        errors: [],
+    }
+}
+
+// `validator.errors` is empty on success, matching AJV's `null` `validate.errors`.
+pub fn validate(mut validator: Validator, data: std.json.Value) -> bool {
+    let errors = bajv.interp.run(validator.plan, data, validator.options)
+    validator.errors = errors
+    validator.errors.is_empty()
+}
+
+pub fn validate_schema(
+mut ajv: bajv.types.Ajv,
+schema: std.json.Value,
+data: std.json.Value
+) -> bool fails { bajv.types.CompileError } {
+    let validator = compile(ajv, schema.clone())?
+    let valid = validate(mut validator, data)
+    ajv.errors = validator.errors
+    valid
+}
