@@ -35,6 +35,16 @@ test "type keyword error shape" {
     assert v.errors.is_empty()
 }
 
+test "number accepts integers and single type array keeps params" {
+    let ajv = bajv.core.new_ajv(bajv.types.default_options())
+    let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"type":"number"}"#)?)?
+    assert bajv.core.validate(mut v, std.json.Value.parse("5")?)
+    let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"type":["string"]}"#)?)?
+    assert !bajv.core.validate(mut v, std.json.Value.parse("5")?)
+    assert v.errors[0].params.encode() == r#"{"type":["string"]}"#
+    assert v.errors[0].message == .Some("must be string")
+}
+
 test "integer rejects fractions but accepts integral floats" {
     let ajv = bajv.core.new_ajv(bajv.types.default_options())
     let v = bajv.core.compile(ajv, std.json.Value.parse(r#"{"type":"integer"}"#)?)?
@@ -247,7 +257,7 @@ test "verbose and messages options" {
     assert v.errors[0].schema == .Some(std.json.Value.Str { value: "number" })
     assert v.errors[0].data == .Some(std.json.Value.Str { value: "x" })
     assert bajv.types.error_to_json(v.errors[0], options).encode()
-    == r##"{"keyword":"type","instancePath":"","schemaPath":"#/type","params":{"type":"number"},"message":"must be number","schema":"number","data":"x"}"##
+    == r##"{"instancePath":"","schemaPath":"#/type","keyword":"type","params":{"type":"number"},"message":"must be number","schema":"number","data":"x"}"##
     let quiet = bajv.types.default_options()
     quiet.messages = false
     let ajv = bajv.core.new_ajv(quiet)
@@ -255,7 +265,7 @@ test "verbose and messages options" {
     assert !bajv.core.validate(mut v, std.json.Value.parse("\"x\"")?)
     assert v.errors[0].message.is_none()
     assert bajv.types.error_to_json(v.errors[0], quiet).encode()
-    == r##"{"keyword":"type","instancePath":"","schemaPath":"#/type","params":{"type":"number"}}"##
+    == r##"{"instancePath":"","schemaPath":"#/type","keyword":"type","params":{"type":"number"}}"##
 }
 
 test "ajv validate_schema keeps errors and errors_text" {

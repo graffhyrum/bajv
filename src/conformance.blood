@@ -6,6 +6,7 @@ namespace bajv.conformance
 // It also wires every public core function into the production binary.
 
 priv fn outcome(
+id: str,
 valid: bool,
 errors: Vec<bajv.types.ErrorObject>,
 opts: bajv.types.Options
@@ -22,20 +23,58 @@ opts: bajv.types.Options
     }
     let text = bajv.types.errors_text(errors, ", ", "data")
     let o = std.json.object()
+    o.push("id", std.json.Value.Str { value: id.clone() })
     o.push("valid", std.json.Value.Bool { value: valid })
     o.push("errors", error_field)
     o.push("errorsText", std.json.Value.Str { value: text })
     o.finish()
 }
 
-priv fn compile_failure(err: bajv.types.CompileError) -> std.json.Value {
+priv fn compile_failure(id: str, err: bajv.types.CompileError) -> std.json.Value {
     let o = std.json.object()
+    o.push("id", std.json.Value.Str { value: id.clone() })
     let c = std.json.object()
     c.push("ok", std.json.Value.Bool { value: false })
     c.push("kind", std.json.Value.Str { value: bajv.types.compile_error_kind(err) })
     c.push("message", std.json.Value.Str { value: bajv.types.compile_error_message(err) })
     o.push("compile", c.finish())
     o.finish()
+}
+
+// Compare two canonical outcome NDJSON streams line by line; prints exact
+// match/mismatch counts and the first mismatching record pair.
+pub fn compare_ndjson(oracle: str, actual: str, mut out: std.bytes.Bytes) {
+    let expected_lines = oracle.lines()
+    let actual_lines = actual.lines()
+    let total = if expected_lines.len() < actual_lines.len() {
+        expected_lines.len()
+    } else {
+        actual_lines.len()
+    }
+    let matches: u64 = 0
+    let mismatches: u64 = 0
+    let first = ""
+    loop (i: u64 = 0) {
+        if i >= total {
+            break
+        }
+        if expected_lines[i].trim() == actual_lines[i].trim() {
+            matches += 1
+        } else {
+            mismatches += 1
+            if first.is_empty() {
+                first = "case ${i}:\n  oracle: ${expected_lines[i].trim()}\n  bajv:   ${actual_lines[i].trim()}"
+            }
+        }
+        continue(i + 1)
+    }
+    if expected_lines.len() != actual_lines.len() {
+        mismatches += 1
+    }
+    out.push_str("matches=${matches} mismatches=${mismatches}\n")
+    if !first.is_empty() {
+        out.push_str("${first}\n")
+    }
 }
 
 priv fn add_initial_formats(
@@ -88,6 +127,13 @@ priv fn run_line(line: str, mut out: std.bytes.Bytes) {
             return
         }
     }
+    let id = match parsed.get_view("id") {
+        .Some(v) => match v.as_str() {
+            .Some(s) => s.clone(),
+            .None => "",
+        },
+        .None => "",
+    }
     let options = match parsed.get_view("options") {
         .Some(o) => bajv.types.options_from_json(o),
         .None => bajv.types.default_options(),
@@ -98,30 +144,52 @@ priv fn run_line(line: str, mut out: std.bytes.Bytes) {
     let schema = parsed.get_view("schema") ?? std.json.Value.Null
     let data = parsed.get_view("data") ?? std.json.Value.Null
     let record = try {
-        outcome(bajv.core.validate_schema(mut ajv, schema.clone(), data.clone())?, ajv.errors, options)
+        outcome(
+        id,
+        bajv.core.validate_schema(mut ajv, schema.clone(), data.clone())?,
+        ajv.errors,
+        options,
+        )
     } catch {
-        err => compile_failure(err),
+        err => compile_failure(id, err),
     }
     out.push_str(std.json.encode(record))
     out.push_byte('\n')
 }
 
-pub fn main() -> u8 needs { std.sys.Stdio } {
-    let input = try {
-        let b = std.bytes.Bytes.new()
-        while std.sys.Stdio.read_in(mut b)? > 0 {}
-        std.text.from_utf8_lossy(b.view_of())
-    } catch {
-        std.sys.IoError { .. } => return 1,
-    }
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } {
+    let args = std.os.args()
     let out = std.bytes.Bytes.new()
-    for line in input.split("\n") {
-        let trimmed = line.trim()
-        if trimmed.is_empty() {
+    if args.len() >= 3 && args[0] == "compare" {
+        let oracle = try {
+            std.sys.Fs.read_text(args[1])?
+        } catch {
+            std.sys.IoError { .. } => return 1,
+            std.Malformed { .. } => return 1,
+        }
+        let actual = try {
+            std.sys.Fs.read_text(args[2])?
+        } catch {
+            std.sys.IoError { .. } => return 1,
+            std.Malformed { .. } => return 1,
+        }
+        compare_ndjson(oracle, actual, mut out)
+    } else {
+        let input = try {
+            let b = std.bytes.Bytes.new()
+            while std.sys.Stdio.read_in(mut b)? > 0 {}
+            std.text.from_utf8_lossy(b.view_of())
+        } catch {
+            std.sys.IoError { .. } => return 1,
+        }
+        for line in input.split("\n") {
+            let trimmed = line.trim()
+            if trimmed.is_empty() {
+                continue()
+            }
+            run_line(trimmed, mut out)
             continue()
         }
-        run_line(trimmed, mut out)
-        continue()
     }
     let _ = try {
         std.sys.Stdio.write_out(out.view_of())?

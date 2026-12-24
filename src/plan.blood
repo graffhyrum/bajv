@@ -54,18 +54,6 @@ pub fn type_name(t: JsonType) -> str {
     }
 }
 
-pub fn type_param(types: Vec<JsonType>) -> std.json.Value {
-    if types.len() == 1 {
-        return std.json.Value.Str { value: type_name(types[0]).clone() }
-    }
-    let names: Vec<str> = []
-    for t in types {
-        names.push(type_name(t))
-        continue()
-    }
-    std.json.Value.parse(std.json.encode(names)) ?? std.json.Value.Null
-}
-
 pub fn type_message(types: Vec<JsonType>) -> str {
     let label = ""
     for t in types {
@@ -251,12 +239,11 @@ schema_path: str
         }
     }
     let label = type_message(types)
-    let param = type_param(types)
     Check.Type {
         schema_path: "${schema_path}/type",
         types,
         label,
-        type_param: param,
+        type_param: v.clone(),
     }
 }
 
@@ -624,10 +611,9 @@ options: bajv.types.Options
     compile_in(env, move schema, schema_path, [])?
 }
 
-test "type names and params" {
+test "type names" {
     assert type_name(JsonType.Integer) == "integer"
-    let param = type_param([JsonType.Str, JsonType.Null])
-    assert param.encode() == r#"["string","null"]"#
+    assert type_name(JsonType.Number) == "number"
 }
 
 test "pointer escape and resolve" {

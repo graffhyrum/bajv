@@ -138,6 +138,19 @@ Because this repo forbids shell/Python scripts in source and all gate logic is B
 3. **bajv agent:** a compiled Blood binary (`pub fn main() -> u8 needs { std.sys.Stdio, ... }`) reading the same NDJSON with `std.json.Value.parse` / `std.json.Cursor` (`std.sys.Stdio.read_in` into `std.bytes.Bytes`, as in `bajv.gates.util.read_stdin`), interpreting schema + instance with the same effect set, writing canonical outcome NDJSON.
 4. **Blood comparison runner:** spawns both with `std.sys.command` / `std.sys.arg` / `std.sys.run_bytes` (`src/gates/util.blood:36-57`), compares stdout line-by-line as canonical JSON (or exact normalized strings), requires equal line counts, exit codes, and zero differences; prints first mismatch as `case-id + expected record + actual record` and returns non-zero. A single `:suite` filter and a `--seed` / deterministic case order keep failures reproducible. This runner is pure Blood: no shell, no Python, no `blood check`/`blood test` side effects during a conformance run.
 
+### 4.1 Pinned executable slice (`research/corpus/`)
+
+First landed differential slice: `ajv_cases.ndjson` (46 minimal `{id, schema, data, options}` cases, curated in fixture order, ≤3 per file, schemas restricted to implemented keywords) and `ajv_oracle.ndjson` (canonical outcomes from unmodified AJV 8.20.0 `5ead5fd1`, Node 26.13.1, `ajv/dist/ajv.js`, default options plus 4 option variants). Sources: `ajv/spec/tests/rules/{type,required}.json`, `ajv/spec/extras/{const,exclusiveMaximum,exclusiveMinimum}.json`, `ajv/spec/tests/issues/{490_integer_validation,87_$_property}.json`, `ajv/spec/JSON-Schema-Test-Suite/tests/draft7/{additionalProperties,enum,minLength,maxLength,minProperties,maxProperties,boolean_schema,minimum,maximum}.json` (submodule `e82bfdfa`).
+
+Bootstrap: in `ajv/` (gitignored), `npm install --cache /tmp/npm-cache --ignore-scripts --no-audit --no-fund && npm run build`; fetch pinned suite tarball `e82bfdfa59c63cc74175d35fac81bb95e61db24b` into `ajv/spec/JSON-Schema-Test-Suite` and remove its `tests/latest` symlink (Blood loader rejects symlinks). Regenerate oracle outcomes with a one-off Node command reading `ajv_cases.ndjson` and writing `JSON.stringify({id, valid: v(data), errors: v.errors || null, errorsText: ajv.errorsText(v.errors)})` per line via `require("./ajv/dist/ajv.js")`; no oracle script is committed.
+
+Run bajv and compare (canonical line-by-line equality, exact counts and first mismatch):
+
+```sh
+./bajv < research/corpus/ajv_cases.ndjson > /tmp/bajv_out.ndjson
+./bajv compare research/corpus/ajv_oracle.ndjson /tmp/bajv_out.ndjson
+```
+
 **Runner B — npm drop-in Mocha gate (package-surface evidence):**
 
 Copy `ajv/spec` into an isolated harness directory (do not edit `ajv/`), point the four loader shims `spec/ajv.ts`, `spec/ajv2019.ts`, `spec/ajv2020.ts`, `spec/ajv_jtd.ts` at a Node binding that forwards the JS constructor/methods to the compiled Blood cdylib (`blood build --emit cdylib`; `research/blood-validator-architecture.md` §2), then run `npm run test-spec` and `npm run test-cov` (the exact `ajv/package.json:17-18,21` commands) with the initialized submodules, generated `_json/*.js`, and built `dist/`. This is what proves "100% drop-in for the ajv npm package" rather than just "matches on JSON fixtures"; it directly tests `Ajv.ValidationError`, `compileAsync`, `addFormat`, `addKeyword`, `standaloneCode`, and `codegen` APIs.

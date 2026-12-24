@@ -1,5 +1,5 @@
 namespace bajv
 
-pub fn main() -> u8 needs { std.sys.Stdio } {
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } {
     bajv.conformance.main()
 }

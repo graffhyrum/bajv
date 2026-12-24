@@ -128,6 +128,9 @@ opts: bajv.types.Options
                 if actual == t {
                     break true
                 }
+                if t == bajv.plan.JsonType.Number && actual == bajv.plan.JsonType.Integer {
+                    break true
+                }
                 continue()
             } else {
                 false

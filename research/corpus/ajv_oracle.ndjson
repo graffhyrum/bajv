@@ -1,0 +1,46 @@
+{"id":"tests/rules/type.json#0/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"tests/rules/type.json#0/1","valid":false,"errors":[{"instancePath":"","schemaPath":"#/type","keyword":"type","params":{"type":["string"]},"message":"must be string"}],"errorsText":"data must be string"}
+{"id":"tests/rules/type.json#1/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"tests/rules/required.json#0/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"tests/rules/required.json#0/1","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"tests/rules/required.json#0/2","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"extras/const.json#0/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"extras/const.json#0/1","valid":false,"errors":[{"instancePath":"","schemaPath":"#/const","keyword":"const","params":{"allowedValue":2},"message":"must be equal to constant"}],"errorsText":"data must be equal to constant"}
+{"id":"extras/const.json#0/2","valid":false,"errors":[{"instancePath":"","schemaPath":"#/const","keyword":"const","params":{"allowedValue":2},"message":"must be equal to constant"}],"errorsText":"data must be equal to constant"}
+{"id":"extras/exclusiveMaximum.json#0/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"extras/exclusiveMaximum.json#0/1","valid":false,"errors":[{"instancePath":"","schemaPath":"#/exclusiveMaximum","keyword":"exclusiveMaximum","params":{"comparison":"<","limit":3},"message":"must be < 3"}],"errorsText":"data must be < 3"}
+{"id":"extras/exclusiveMaximum.json#0/2","valid":false,"errors":[{"instancePath":"","schemaPath":"#/exclusiveMaximum","keyword":"exclusiveMaximum","params":{"comparison":"<","limit":3},"message":"must be < 3"}],"errorsText":"data must be < 3"}
+{"id":"extras/exclusiveMinimum.json#0/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"extras/exclusiveMinimum.json#0/1","valid":false,"errors":[{"instancePath":"","schemaPath":"#/exclusiveMinimum","keyword":"exclusiveMinimum","params":{"comparison":">","limit":1.1},"message":"must be > 1.1"}],"errorsText":"data must be > 1.1"}
+{"id":"extras/exclusiveMinimum.json#0/2","valid":false,"errors":[{"instancePath":"","schemaPath":"#/exclusiveMinimum","keyword":"exclusiveMinimum","params":{"comparison":">","limit":1.1},"message":"must be > 1.1"}],"errorsText":"data must be > 1.1"}
+{"id":"tests/issues/490_integer_validation.json#0/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"tests/issues/490_integer_validation.json#0/1","valid":false,"errors":[{"instancePath":"","schemaPath":"#/minimum","keyword":"minimum","params":{"comparison":">=","limit":0},"message":"must be >= 0"}],"errorsText":"data must be >= 0"}
+{"id":"tests/issues/490_integer_validation.json#0/2","valid":false,"errors":[{"instancePath":"","schemaPath":"#/type","keyword":"type","params":{"type":"integer"},"message":"must be integer"}],"errorsText":"data must be integer"}
+{"id":"tests/issues/87_$_property.json#0/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/additionalProperties.json#2/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/additionalProperties.json#2/1","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/additionalProperties.json#2/2","valid":false,"errors":[{"instancePath":"/quux","schemaPath":"#/additionalProperties/type","keyword":"type","params":{"type":"boolean"},"message":"must be boolean"}],"errorsText":"data/quux must be boolean"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/enum.json#0/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/enum.json#0/1","valid":false,"errors":[{"instancePath":"","schemaPath":"#/enum","keyword":"enum","params":{"allowedValues":[1,2,3]},"message":"must be equal to one of the allowed values"}],"errorsText":"data must be equal to one of the allowed values"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/enum.json#2/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/minLength.json#0/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/minLength.json#0/1","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/minLength.json#0/2","valid":false,"errors":[{"instancePath":"","schemaPath":"#/minLength","keyword":"minLength","params":{"limit":2},"message":"must NOT have fewer than 2 characters"}],"errorsText":"data must NOT have fewer than 2 characters"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/maxLength.json#0/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/maxLength.json#0/1","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/maxLength.json#0/2","valid":false,"errors":[{"instancePath":"","schemaPath":"#/maxLength","keyword":"maxLength","params":{"limit":2},"message":"must NOT have more than 2 characters"}],"errorsText":"data must NOT have more than 2 characters"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/minProperties.json#0/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/minProperties.json#0/1","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/minProperties.json#0/2","valid":false,"errors":[{"instancePath":"","schemaPath":"#/minProperties","keyword":"minProperties","params":{"limit":1},"message":"must NOT have fewer than 1 properties"}],"errorsText":"data must NOT have fewer than 1 properties"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/maxProperties.json#0/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/maxProperties.json#0/1","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/maxProperties.json#0/2","valid":false,"errors":[{"instancePath":"","schemaPath":"#/maxProperties","keyword":"maxProperties","params":{"limit":2},"message":"must NOT have more than 2 properties"}],"errorsText":"data must NOT have more than 2 properties"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/minimum.json#0/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/minimum.json#0/1","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/minimum.json#0/2","valid":false,"errors":[{"instancePath":"","schemaPath":"#/minimum","keyword":"minimum","params":{"comparison":">=","limit":1.1},"message":"must be >= 1.1"}],"errorsText":"data must be >= 1.1"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/maximum.json#0/0","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/maximum.json#0/1","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"JSON-Schema-Test-Suite/tests/draft7/maximum.json#0/2","valid":false,"errors":[{"instancePath":"","schemaPath":"#/maximum","keyword":"maximum","params":{"comparison":"<=","limit":3},"message":"must be <= 3"}],"errorsText":"data must be <= 3"}
+{"id":"opts/verbose","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"opts/messages","valid":true,"errors":null,"errorsText":"No errors"}
+{"id":"opts/unicode","valid":true,"errors":null,"errorsText":"No errors"}

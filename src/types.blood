@@ -204,9 +204,9 @@ move verbose_data: Option<std.json.Value>
 
 pub fn error_to_json(e: ErrorObject, options: Options) -> std.json.Value {
     let out = std.json.object()
-    out.push("keyword", std.json.Value.Str { value: e.keyword.clone() })
     out.push("instancePath", std.json.Value.Str { value: e.instancePath.clone() })
     out.push("schemaPath", std.json.Value.Str { value: e.schemaPath.clone() })
+    out.push("keyword", std.json.Value.Str { value: e.keyword.clone() })
     out.push("params", e.params)
     if options.messages {
         if e.message is .Some(m) {
