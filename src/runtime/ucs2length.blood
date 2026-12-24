@@ -1,0 +1,32 @@
+namespace bajv.runtime.ucs2length
+
+// 1:1 port of ajv/lib/runtime/ucs2length.ts: UTF-16 code-unit length.
+pub fn ucs2length(s: str) -> u64 {
+    let len: u64 = 0
+    for c in s.chars() {
+        if c > 65535 {
+            len += 2
+        } else {
+            len += 1
+        }
+        continue()
+    }
+    len
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
+    let args = std.os.args()
+    if args.len() < 1 {
+        let _ = bajv.gates.util.errmsg("usage: bajv.runtime.ucs2length.main TEXT")
+        return 1
+    }
+    let answer = "${ucs2length(args[0])}\n"
+    let _ = bajv.gates.util.emit(answer)
+    0
+}
+
+test "ucs2length counts astral characters as two units" {
+    assert ucs2length("abc") == 3
+    assert ucs2length("\u{1F600}") == 2
+    assert ucs2length("a\u{1F600}b") == 4
+}

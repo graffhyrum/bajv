@@ -1,0 +1,108 @@
+namespace bajv.runtime.equal
+
+// 1:1 port of ajv/lib/runtime/equal.ts (fast-deep-equal) for std.json.Value.
+// Unlike derived Value Eq, key order and number spelling do not affect equality.
+pub fn equal(move a: std.json.Value, move b: std.json.Value) -> bool {
+    if a.kind() != b.kind() {
+        return false
+    }
+    let af = a.as_f64()
+    match move a {
+        std.json.Value.Null => b.is_null(),
+        std.json.Value.Bool { value } => match b.as_bool() {
+            .Some(other) => value == other,
+            .None => false,
+        },
+        std.json.Value.Number { value } => {
+            let _ = value
+            match (af, b.as_f64()) {
+                (.Some(x), .Some(y)) => x == y,
+                _ => false,
+            }
+        }
+        std.json.Value.Str { value } => match b.as_str() {
+            .Some(other) => value == other,
+            .None => false,
+        },
+        std.json.Value.List { items } => {
+            let n = items.len()
+            if b.len() != n {
+                return false
+            }
+            loop (i: u64 = 0) {
+                if i >= n {
+                    break
+                }
+                let av = items[i].clone()
+                let bv = b.at(i) ?? std.json.Value.Null
+                if !equal(av, bv) {
+                    return false
+                }
+                continue(i + 1)
+            }
+            true
+        }
+        std.json.Value.Object { keys, values } => {
+            let n = keys.len()
+            if b.len() != n {
+                return false
+            }
+            loop (i: u64 = 0) {
+                if i >= n {
+                    break
+                }
+                let av = values[i].clone()
+                let bv = b.get(keys[i].clone()) ?? std.json.Value.Null
+                if !equal(av, bv) {
+                    return false
+                }
+                continue(i + 1)
+            }
+            true
+        }
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } {
+    let args = std.os.args()
+    if args.len() < 2 {
+        let _ = bajv.gates.util.errmsg("usage: bajv.runtime.equal.main FILE_A FILE_B")
+        return 1
+    }
+    let a = try {
+        std.json.Value.parse(std.sys.Fs.read_text(args[0])?)?
+    } catch {
+        std.sys.IoError { .. } => return 1,
+        std.Malformed { .. } => return 1,
+        std.json.Bad { .. } => return 1,
+    }
+    let b = try {
+        std.json.Value.parse(std.sys.Fs.read_text(args[1])?)?
+    } catch {
+        std.sys.IoError { .. } => return 1,
+        std.Malformed { .. } => return 1,
+        std.json.Bad { .. } => return 1,
+    }
+    let answer = if equal(a, b) {
+        "true\n"
+    } else {
+        "false\n"
+    }
+    let _ = bajv.gates.util.emit(answer)
+    0
+}
+
+test "equal ignores object key order and number spelling" {
+    let a = std.json.Value.parse(r#"{"x":1.0,"y":[1,{"a":true}]}"#)?
+    let b = std.json.Value.parse(r#"{"y":[1,{"a":true}],"x":1}"#)?
+    assert equal(a, b)
+}
+
+test "equal rejects different values and lengths" {
+    let a = std.json.Value.parse(r#"[1,2]"#)?
+    let b = std.json.Value.parse(r#"[1,3]"#)?
+    assert !equal(a, b)
+    let c = std.json.Value.parse(r#"{"a":1}"#)?
+    let d = std.json.Value.parse(r#"{"a":1,"b":2}"#)?
+    assert !equal(c, d)
+}
