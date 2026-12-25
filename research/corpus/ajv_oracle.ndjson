@@ -4702,3 +4702,880 @@
 {"id":"api/validationError","name":"ValidationError","message":"validation failed","errors":[{"instancePath":"","schemaPath":"#/type","keyword":"type","params":{"type":"number"},"message":"must be number"}],"ajv":true,"validation":true}
 {"id":"api/validationError-valid","valid":true,"errors":null,"errorsText":"No errors","data":1}
 {"id":"api/missingRefError-no-base","compile":{"ok":false,"kind":"MissingRefError","name":"MissingRefError","message":"can't resolve reference //unknown/foo from id #","missingRef":"//unknown/foo","missingSchema":"//unknown/foo"}}
+{"id":"jtd/json-typedef-spec/validation.json#0","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#1","valid":true,"errors":null,"errorsText":"No errors","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#2","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#3","valid":true,"errors":null,"errorsText":"No errors","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#4","valid":true,"errors":null,"errorsText":"No errors","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#5","valid":true,"errors":null,"errorsText":"No errors","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#6","valid":true,"errors":null,"errorsText":"No errors","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#7","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#8","valid":true,"errors":null,"errorsText":"No errors","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#9","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#10","valid":true,"errors":null,"errorsText":"No errors","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#11","valid":true,"errors":null,"errorsText":"No errors","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#12","valid":true,"errors":null,"errorsText":"No errors","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#13","valid":false,"errors":[{"instancePath":"","schemaPath":"/definitions/foo/type","keyword":"type","params":{"type":"boolean","nullable":false},"message":"must be boolean"}],"errorsText":"data must be boolean","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#14","valid":true,"errors":null,"errorsText":"No errors","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#15","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#16","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#17","valid":true,"errors":null,"errorsText":"No errors","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#18","valid":false,"errors":[{"instancePath":"/2/0/1/0","schemaPath":"/definitions/root/elements","keyword":"elements","params":{"type":"array","nullable":false},"message":"must be array"}],"errorsText":"data/2/0/1/0 must be array","data":[[],[[]],[[[],["a"]]]]}
+{"id":"jtd/json-typedef-spec/validation.json#19","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"boolean","nullable":false},"message":"must be boolean"}],"errorsText":"data must be boolean","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#20","valid":true,"errors":null,"errorsText":"No errors","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#21","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"boolean","nullable":false},"message":"must be boolean"}],"errorsText":"data must be boolean","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#22","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"boolean","nullable":false},"message":"must be boolean"}],"errorsText":"data must be boolean","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#23","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"boolean","nullable":false},"message":"must be boolean"}],"errorsText":"data must be boolean","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#24","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"boolean","nullable":false},"message":"must be boolean"}],"errorsText":"data must be boolean","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#25","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"boolean","nullable":false},"message":"must be boolean"}],"errorsText":"data must be boolean","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#26","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#27","valid":true,"errors":null,"errorsText":"No errors","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#28","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"boolean","nullable":true},"message":"must be boolean or null"}],"errorsText":"data must be boolean or null","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#29","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"boolean","nullable":true},"message":"must be boolean or null"}],"errorsText":"data must be boolean or null","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#30","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"boolean","nullable":true},"message":"must be boolean or null"}],"errorsText":"data must be boolean or null","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#31","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"boolean","nullable":true},"message":"must be boolean or null"}],"errorsText":"data must be boolean or null","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#32","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"boolean","nullable":true},"message":"must be boolean or null"}],"errorsText":"data must be boolean or null","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#33","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float32","nullable":false},"message":"must be float32"}],"errorsText":"data must be float32","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#34","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float32","nullable":false},"message":"must be float32"}],"errorsText":"data must be float32","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#35","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#36","valid":true,"errors":null,"errorsText":"No errors","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#37","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float32","nullable":false},"message":"must be float32"}],"errorsText":"data must be float32","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#38","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float32","nullable":false},"message":"must be float32"}],"errorsText":"data must be float32","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#39","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float32","nullable":false},"message":"must be float32"}],"errorsText":"data must be float32","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#40","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#41","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float32","nullable":true},"message":"must be float32 or null"}],"errorsText":"data must be float32 or null","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#42","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#43","valid":true,"errors":null,"errorsText":"No errors","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#44","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float32","nullable":true},"message":"must be float32 or null"}],"errorsText":"data must be float32 or null","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#45","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float32","nullable":true},"message":"must be float32 or null"}],"errorsText":"data must be float32 or null","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#46","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float32","nullable":true},"message":"must be float32 or null"}],"errorsText":"data must be float32 or null","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#47","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float64","nullable":false},"message":"must be float64"}],"errorsText":"data must be float64","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#48","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float64","nullable":false},"message":"must be float64"}],"errorsText":"data must be float64","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#49","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#50","valid":true,"errors":null,"errorsText":"No errors","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#51","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float64","nullable":false},"message":"must be float64"}],"errorsText":"data must be float64","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#52","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float64","nullable":false},"message":"must be float64"}],"errorsText":"data must be float64","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#53","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float64","nullable":false},"message":"must be float64"}],"errorsText":"data must be float64","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#54","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#55","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float64","nullable":true},"message":"must be float64 or null"}],"errorsText":"data must be float64 or null","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#56","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#57","valid":true,"errors":null,"errorsText":"No errors","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#58","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float64","nullable":true},"message":"must be float64 or null"}],"errorsText":"data must be float64 or null","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#59","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float64","nullable":true},"message":"must be float64 or null"}],"errorsText":"data must be float64 or null","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#60","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float64","nullable":true},"message":"must be float64 or null"}],"errorsText":"data must be float64 or null","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#61","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":false},"message":"must be int8"}],"errorsText":"data must be int8","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#62","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":false},"message":"must be int8"}],"errorsText":"data must be int8","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#63","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#64","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":false},"message":"must be int8"}],"errorsText":"data must be int8","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#65","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":false},"message":"must be int8"}],"errorsText":"data must be int8","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#66","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":false},"message":"must be int8"}],"errorsText":"data must be int8","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#67","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":false},"message":"must be int8"}],"errorsText":"data must be int8","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#68","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#69","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":true},"message":"must be int8 or null"}],"errorsText":"data must be int8 or null","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#70","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#71","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":true},"message":"must be int8 or null"}],"errorsText":"data must be int8 or null","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#72","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":true},"message":"must be int8 or null"}],"errorsText":"data must be int8 or null","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#73","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":true},"message":"must be int8 or null"}],"errorsText":"data must be int8 or null","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#74","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":true},"message":"must be int8 or null"}],"errorsText":"data must be int8 or null","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#75","valid":true,"errors":null,"errorsText":"No errors","data":-128}
+{"id":"jtd/json-typedef-spec/validation.json#76","valid":true,"errors":null,"errorsText":"No errors","data":127}
+{"id":"jtd/json-typedef-spec/validation.json#77","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":false},"message":"must be int8"}],"errorsText":"data must be int8","data":-129}
+{"id":"jtd/json-typedef-spec/validation.json#78","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":false},"message":"must be int8"}],"errorsText":"data must be int8","data":128}
+{"id":"jtd/json-typedef-spec/validation.json#79","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":false},"message":"must be uint8"}],"errorsText":"data must be uint8","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#80","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":false},"message":"must be uint8"}],"errorsText":"data must be uint8","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#81","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#82","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":false},"message":"must be uint8"}],"errorsText":"data must be uint8","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#83","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":false},"message":"must be uint8"}],"errorsText":"data must be uint8","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#84","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":false},"message":"must be uint8"}],"errorsText":"data must be uint8","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#85","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":false},"message":"must be uint8"}],"errorsText":"data must be uint8","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#86","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#87","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":true},"message":"must be uint8 or null"}],"errorsText":"data must be uint8 or null","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#88","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#89","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":true},"message":"must be uint8 or null"}],"errorsText":"data must be uint8 or null","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#90","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":true},"message":"must be uint8 or null"}],"errorsText":"data must be uint8 or null","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#91","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":true},"message":"must be uint8 or null"}],"errorsText":"data must be uint8 or null","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#92","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":true},"message":"must be uint8 or null"}],"errorsText":"data must be uint8 or null","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#93","valid":true,"errors":null,"errorsText":"No errors","data":0}
+{"id":"jtd/json-typedef-spec/validation.json#94","valid":true,"errors":null,"errorsText":"No errors","data":255}
+{"id":"jtd/json-typedef-spec/validation.json#95","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":false},"message":"must be uint8"}],"errorsText":"data must be uint8","data":-1}
+{"id":"jtd/json-typedef-spec/validation.json#96","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":false},"message":"must be uint8"}],"errorsText":"data must be uint8","data":256}
+{"id":"jtd/json-typedef-spec/validation.json#97","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":false},"message":"must be int16"}],"errorsText":"data must be int16","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#98","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":false},"message":"must be int16"}],"errorsText":"data must be int16","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#99","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#100","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":false},"message":"must be int16"}],"errorsText":"data must be int16","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#101","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":false},"message":"must be int16"}],"errorsText":"data must be int16","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#102","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":false},"message":"must be int16"}],"errorsText":"data must be int16","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#103","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":false},"message":"must be int16"}],"errorsText":"data must be int16","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#104","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#105","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":true},"message":"must be int16 or null"}],"errorsText":"data must be int16 or null","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#106","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#107","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":true},"message":"must be int16 or null"}],"errorsText":"data must be int16 or null","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#108","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":true},"message":"must be int16 or null"}],"errorsText":"data must be int16 or null","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#109","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":true},"message":"must be int16 or null"}],"errorsText":"data must be int16 or null","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#110","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":true},"message":"must be int16 or null"}],"errorsText":"data must be int16 or null","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#111","valid":true,"errors":null,"errorsText":"No errors","data":-32768}
+{"id":"jtd/json-typedef-spec/validation.json#112","valid":true,"errors":null,"errorsText":"No errors","data":32767}
+{"id":"jtd/json-typedef-spec/validation.json#113","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":false},"message":"must be int16"}],"errorsText":"data must be int16","data":-32769}
+{"id":"jtd/json-typedef-spec/validation.json#114","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":false},"message":"must be int16"}],"errorsText":"data must be int16","data":32768}
+{"id":"jtd/json-typedef-spec/validation.json#115","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":false},"message":"must be uint16"}],"errorsText":"data must be uint16","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#116","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":false},"message":"must be uint16"}],"errorsText":"data must be uint16","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#117","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#118","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":false},"message":"must be uint16"}],"errorsText":"data must be uint16","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#119","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":false},"message":"must be uint16"}],"errorsText":"data must be uint16","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#120","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":false},"message":"must be uint16"}],"errorsText":"data must be uint16","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#121","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":false},"message":"must be uint16"}],"errorsText":"data must be uint16","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#122","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#123","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":true},"message":"must be uint16 or null"}],"errorsText":"data must be uint16 or null","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#124","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#125","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":true},"message":"must be uint16 or null"}],"errorsText":"data must be uint16 or null","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#126","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":true},"message":"must be uint16 or null"}],"errorsText":"data must be uint16 or null","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#127","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":true},"message":"must be uint16 or null"}],"errorsText":"data must be uint16 or null","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#128","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":true},"message":"must be uint16 or null"}],"errorsText":"data must be uint16 or null","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#129","valid":true,"errors":null,"errorsText":"No errors","data":0}
+{"id":"jtd/json-typedef-spec/validation.json#130","valid":true,"errors":null,"errorsText":"No errors","data":65535}
+{"id":"jtd/json-typedef-spec/validation.json#131","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":false},"message":"must be uint16"}],"errorsText":"data must be uint16","data":-1}
+{"id":"jtd/json-typedef-spec/validation.json#132","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":false},"message":"must be uint16"}],"errorsText":"data must be uint16","data":65536}
+{"id":"jtd/json-typedef-spec/validation.json#133","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":false},"message":"must be int32"}],"errorsText":"data must be int32","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#134","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":false},"message":"must be int32"}],"errorsText":"data must be int32","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#135","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#136","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":false},"message":"must be int32"}],"errorsText":"data must be int32","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#137","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":false},"message":"must be int32"}],"errorsText":"data must be int32","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#138","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":false},"message":"must be int32"}],"errorsText":"data must be int32","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#139","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":false},"message":"must be int32"}],"errorsText":"data must be int32","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#140","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#141","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":true},"message":"must be int32 or null"}],"errorsText":"data must be int32 or null","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#142","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#143","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":true},"message":"must be int32 or null"}],"errorsText":"data must be int32 or null","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#144","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":true},"message":"must be int32 or null"}],"errorsText":"data must be int32 or null","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#145","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":true},"message":"must be int32 or null"}],"errorsText":"data must be int32 or null","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#146","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":true},"message":"must be int32 or null"}],"errorsText":"data must be int32 or null","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#147","valid":true,"errors":null,"errorsText":"No errors","data":-2147483648}
+{"id":"jtd/json-typedef-spec/validation.json#148","valid":true,"errors":null,"errorsText":"No errors","data":2147483647}
+{"id":"jtd/json-typedef-spec/validation.json#149","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":false},"message":"must be int32"}],"errorsText":"data must be int32","data":-2147483649}
+{"id":"jtd/json-typedef-spec/validation.json#150","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":false},"message":"must be int32"}],"errorsText":"data must be int32","data":2147483648}
+{"id":"jtd/json-typedef-spec/validation.json#151","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":false},"message":"must be uint32"}],"errorsText":"data must be uint32","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#152","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":false},"message":"must be uint32"}],"errorsText":"data must be uint32","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#153","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#154","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":false},"message":"must be uint32"}],"errorsText":"data must be uint32","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#155","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":false},"message":"must be uint32"}],"errorsText":"data must be uint32","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#156","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":false},"message":"must be uint32"}],"errorsText":"data must be uint32","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#157","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":false},"message":"must be uint32"}],"errorsText":"data must be uint32","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#158","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#159","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":true},"message":"must be uint32 or null"}],"errorsText":"data must be uint32 or null","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#160","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#161","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":true},"message":"must be uint32 or null"}],"errorsText":"data must be uint32 or null","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#162","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":true},"message":"must be uint32 or null"}],"errorsText":"data must be uint32 or null","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#163","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":true},"message":"must be uint32 or null"}],"errorsText":"data must be uint32 or null","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#164","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":true},"message":"must be uint32 or null"}],"errorsText":"data must be uint32 or null","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#165","valid":true,"errors":null,"errorsText":"No errors","data":0}
+{"id":"jtd/json-typedef-spec/validation.json#166","valid":true,"errors":null,"errorsText":"No errors","data":4294967295}
+{"id":"jtd/json-typedef-spec/validation.json#167","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":false},"message":"must be uint32"}],"errorsText":"data must be uint32","data":-1}
+{"id":"jtd/json-typedef-spec/validation.json#168","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":false},"message":"must be uint32"}],"errorsText":"data must be uint32","data":4294967296}
+{"id":"jtd/json-typedef-spec/validation.json#169","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data must be string","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#170","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data must be string","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#171","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data must be string","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#172","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data must be string","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#173","valid":true,"errors":null,"errorsText":"No errors","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#174","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data must be string","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#175","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data must be string","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#176","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#177","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"string","nullable":true},"message":"must be string or null"}],"errorsText":"data must be string or null","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#178","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"string","nullable":true},"message":"must be string or null"}],"errorsText":"data must be string or null","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#179","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"string","nullable":true},"message":"must be string or null"}],"errorsText":"data must be string or null","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#180","valid":true,"errors":null,"errorsText":"No errors","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#181","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"string","nullable":true},"message":"must be string or null"}],"errorsText":"data must be string or null","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#182","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"string","nullable":true},"message":"must be string or null"}],"errorsText":"data must be string or null","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#183","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#184","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#185","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#186","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#187","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#188","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#189","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#190","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#191","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":true},"message":"must be timestamp or null"}],"errorsText":"data must be timestamp or null","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#192","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":true},"message":"must be timestamp or null"}],"errorsText":"data must be timestamp or null","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#193","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":true},"message":"must be timestamp or null"}],"errorsText":"data must be timestamp or null","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#194","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":true},"message":"must be timestamp or null"}],"errorsText":"data must be timestamp or null","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#195","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":true},"message":"must be timestamp or null"}],"errorsText":"data must be timestamp or null","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#196","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":true},"message":"must be timestamp or null"}],"errorsText":"data must be timestamp or null","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#197","valid":true,"errors":null,"errorsText":"No errors","data":"1985-04-12T23:20:50.52Z"}
+{"id":"jtd/json-typedef-spec/validation.json#198","valid":true,"errors":null,"errorsText":"No errors","data":"1996-12-19T16:39:57-08:00"}
+{"id":"jtd/json-typedef-spec/validation.json#199","valid":true,"errors":null,"errorsText":"No errors","data":"1990-12-31T23:59:60Z"}
+{"id":"jtd/json-typedef-spec/validation.json#200","valid":true,"errors":null,"errorsText":"No errors","data":"1990-12-31T15:59:60-08:00"}
+{"id":"jtd/json-typedef-spec/validation.json#201","valid":true,"errors":null,"errorsText":"No errors","data":"1937-01-01T12:00:27.87+00:20"}
+{"id":"jtd/json-typedef-spec/validation.json#202","valid":false,"errors":[{"instancePath":"","schemaPath":"/enum","keyword":"enum","params":{"allowedValues":["foo","bar","baz"]},"message":"must be equal to one of the allowed values"}],"errorsText":"data must be equal to one of the allowed values","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#203","valid":false,"errors":[{"instancePath":"","schemaPath":"/enum","keyword":"enum","params":{"allowedValues":["foo","bar","baz"]},"message":"must be equal to one of the allowed values"}],"errorsText":"data must be equal to one of the allowed values","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#204","valid":false,"errors":[{"instancePath":"","schemaPath":"/enum","keyword":"enum","params":{"allowedValues":["foo","bar","baz"]},"message":"must be equal to one of the allowed values"}],"errorsText":"data must be equal to one of the allowed values","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#205","valid":false,"errors":[{"instancePath":"","schemaPath":"/enum","keyword":"enum","params":{"allowedValues":["foo","bar","baz"]},"message":"must be equal to one of the allowed values"}],"errorsText":"data must be equal to one of the allowed values","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#206","valid":true,"errors":null,"errorsText":"No errors","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#207","valid":false,"errors":[{"instancePath":"","schemaPath":"/enum","keyword":"enum","params":{"allowedValues":["foo","bar","baz"]},"message":"must be equal to one of the allowed values"}],"errorsText":"data must be equal to one of the allowed values","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#208","valid":false,"errors":[{"instancePath":"","schemaPath":"/enum","keyword":"enum","params":{"allowedValues":["foo","bar","baz"]},"message":"must be equal to one of the allowed values"}],"errorsText":"data must be equal to one of the allowed values","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#209","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#210","valid":false,"errors":[{"instancePath":"","schemaPath":"/enum","keyword":"enum","params":{"allowedValues":["foo","bar","baz"]},"message":"must be equal to one of the allowed values"}],"errorsText":"data must be equal to one of the allowed values","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#211","valid":false,"errors":[{"instancePath":"","schemaPath":"/enum","keyword":"enum","params":{"allowedValues":["foo","bar","baz"]},"message":"must be equal to one of the allowed values"}],"errorsText":"data must be equal to one of the allowed values","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#212","valid":false,"errors":[{"instancePath":"","schemaPath":"/enum","keyword":"enum","params":{"allowedValues":["foo","bar","baz"]},"message":"must be equal to one of the allowed values"}],"errorsText":"data must be equal to one of the allowed values","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#213","valid":true,"errors":null,"errorsText":"No errors","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#214","valid":false,"errors":[{"instancePath":"","schemaPath":"/enum","keyword":"enum","params":{"allowedValues":["foo","bar","baz"]},"message":"must be equal to one of the allowed values"}],"errorsText":"data must be equal to one of the allowed values","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#215","valid":false,"errors":[{"instancePath":"","schemaPath":"/enum","keyword":"enum","params":{"allowedValues":["foo","bar","baz"]},"message":"must be equal to one of the allowed values"}],"errorsText":"data must be equal to one of the allowed values","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#216","valid":false,"errors":[{"instancePath":"","schemaPath":"/enum","keyword":"enum","params":{"allowedValues":["foo","bar","baz"]},"message":"must be equal to one of the allowed values"}],"errorsText":"data must be equal to one of the allowed values","data":"quux"}
+{"id":"jtd/json-typedef-spec/validation.json#217","valid":true,"errors":null,"errorsText":"No errors","data":"bar"}
+{"id":"jtd/json-typedef-spec/validation.json#218","valid":false,"errors":[{"instancePath":"","schemaPath":"/elements","keyword":"elements","params":{"type":"array","nullable":false},"message":"must be array"}],"errorsText":"data must be array","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#219","valid":false,"errors":[{"instancePath":"","schemaPath":"/elements","keyword":"elements","params":{"type":"array","nullable":false},"message":"must be array"}],"errorsText":"data must be array","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#220","valid":false,"errors":[{"instancePath":"","schemaPath":"/elements","keyword":"elements","params":{"type":"array","nullable":false},"message":"must be array"}],"errorsText":"data must be array","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#221","valid":false,"errors":[{"instancePath":"","schemaPath":"/elements","keyword":"elements","params":{"type":"array","nullable":false},"message":"must be array"}],"errorsText":"data must be array","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#222","valid":false,"errors":[{"instancePath":"","schemaPath":"/elements","keyword":"elements","params":{"type":"array","nullable":false},"message":"must be array"}],"errorsText":"data must be array","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#223","valid":false,"errors":[{"instancePath":"","schemaPath":"/elements","keyword":"elements","params":{"type":"array","nullable":false},"message":"must be array"}],"errorsText":"data must be array","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#224","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#225","valid":false,"errors":[{"instancePath":"","schemaPath":"/elements","keyword":"elements","params":{"type":"array","nullable":true},"message":"must be array or null"}],"errorsText":"data must be array or null","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#226","valid":false,"errors":[{"instancePath":"","schemaPath":"/elements","keyword":"elements","params":{"type":"array","nullable":true},"message":"must be array or null"}],"errorsText":"data must be array or null","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#227","valid":false,"errors":[{"instancePath":"","schemaPath":"/elements","keyword":"elements","params":{"type":"array","nullable":true},"message":"must be array or null"}],"errorsText":"data must be array or null","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#228","valid":false,"errors":[{"instancePath":"","schemaPath":"/elements","keyword":"elements","params":{"type":"array","nullable":true},"message":"must be array or null"}],"errorsText":"data must be array or null","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#229","valid":false,"errors":[{"instancePath":"","schemaPath":"/elements","keyword":"elements","params":{"type":"array","nullable":true},"message":"must be array or null"}],"errorsText":"data must be array or null","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#230","valid":true,"errors":null,"errorsText":"No errors","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#231","valid":true,"errors":null,"errorsText":"No errors","data":["foo","bar","baz"]}
+{"id":"jtd/json-typedef-spec/validation.json#232","valid":false,"errors":[{"instancePath":"/1","schemaPath":"/elements/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"},{"instancePath":"/2","schemaPath":"/elements/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data/1 must be string, data/2 must be string","data":["foo",null,null]}
+{"id":"jtd/json-typedef-spec/validation.json#233","valid":false,"errors":[{"instancePath":"/0","schemaPath":"/elements/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"},{"instancePath":"/1","schemaPath":"/elements/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"},{"instancePath":"/2","schemaPath":"/elements/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data/0 must be string, data/1 must be string, data/2 must be string","data":[null,null,null]}
+{"id":"jtd/json-typedef-spec/validation.json#234","valid":true,"errors":null,"errorsText":"No errors","data":[[],["foo"],["foo","bar","baz"]]}
+{"id":"jtd/json-typedef-spec/validation.json#235","valid":false,"errors":[{"instancePath":"/0/0","schemaPath":"/elements/elements/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"},{"instancePath":"/2/1","schemaPath":"/elements/elements/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"},{"instancePath":"/3","schemaPath":"/elements/elements","keyword":"elements","params":{"type":"array","nullable":false},"message":"must be array"}],"errorsText":"data/0/0 must be string, data/2/1 must be string, data/3 must be array","data":[[null],["foo"],["foo",null,"baz"],null]}
+{"id":"jtd/json-typedef-spec/validation.json#236","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#237","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#238","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#239","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#240","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#241","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#242","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#243","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":true},"message":"must be object or null"}],"errorsText":"data must be object or null","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#244","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":true},"message":"must be object or null"}],"errorsText":"data must be object or null","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#245","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":true},"message":"must be object or null"}],"errorsText":"data must be object or null","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#246","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":true},"message":"must be object or null"}],"errorsText":"data must be object or null","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#247","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":true},"message":"must be object or null"}],"errorsText":"data must be object or null","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#248","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#249","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#250","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#251","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#252","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#253","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties","keyword":"properties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#254","valid":false,"errors":[{"instancePath":"","schemaPath":"/optionalProperties","keyword":"optionalProperties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#255","valid":false,"errors":[{"instancePath":"","schemaPath":"/optionalProperties","keyword":"optionalProperties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#256","valid":false,"errors":[{"instancePath":"","schemaPath":"/optionalProperties","keyword":"optionalProperties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#257","valid":false,"errors":[{"instancePath":"","schemaPath":"/optionalProperties","keyword":"optionalProperties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#258","valid":false,"errors":[{"instancePath":"","schemaPath":"/optionalProperties","keyword":"optionalProperties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#259","valid":false,"errors":[{"instancePath":"","schemaPath":"/optionalProperties","keyword":"optionalProperties","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#260","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"foo"}}
+{"id":"jtd/json-typedef-spec/validation.json#261","valid":false,"errors":[{"instancePath":"/foo","schemaPath":"/properties/foo/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data/foo must be string","data":{"foo":123}}
+{"id":"jtd/json-typedef-spec/validation.json#262","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties/foo","keyword":"properties","params":{"error":"missing","missingProperty":"foo"},"message":"must have property 'foo'"}],"errorsText":"data must have property 'foo'","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#263","valid":false,"errors":[{"instancePath":"/bar","schemaPath":"","keyword":"properties","params":{"error":"additional","additionalProperty":"bar"},"message":"must NOT have additional properties"}],"errorsText":"data/bar must NOT have additional properties","data":{"foo":"foo","bar":"bar"}}
+{"id":"jtd/json-typedef-spec/validation.json#264","valid":false,"errors":[{"instancePath":"/bar","schemaPath":"","keyword":"properties","params":{"error":"additional","additionalProperty":"bar"},"message":"must NOT have additional properties"}],"errorsText":"data/bar must NOT have additional properties","data":{"foo":"foo","bar":"bar"}}
+{"id":"jtd/json-typedef-spec/validation.json#265","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"foo"}}
+{"id":"jtd/json-typedef-spec/validation.json#266","valid":false,"errors":[{"instancePath":"/foo","schemaPath":"/properties/foo/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data/foo must be string","data":{"foo":123}}
+{"id":"jtd/json-typedef-spec/validation.json#267","valid":false,"errors":[{"instancePath":"","schemaPath":"/properties/foo","keyword":"properties","params":{"error":"missing","missingProperty":"foo"},"message":"must have property 'foo'"}],"errorsText":"data must have property 'foo'","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#268","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"foo","bar":"bar"}}
+{"id":"jtd/json-typedef-spec/validation.json#269","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"foo"}}
+{"id":"jtd/json-typedef-spec/validation.json#270","valid":false,"errors":[{"instancePath":"/foo","schemaPath":"/optionalProperties/foo/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data/foo must be string","data":{"foo":123}}
+{"id":"jtd/json-typedef-spec/validation.json#271","valid":true,"errors":null,"errorsText":"No errors","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#272","valid":false,"errors":[{"instancePath":"/bar","schemaPath":"","keyword":"optionalProperties","params":{"error":"additional","additionalProperty":"bar"},"message":"must NOT have additional properties"}],"errorsText":"data/bar must NOT have additional properties","data":{"foo":"foo","bar":"bar"}}
+{"id":"jtd/json-typedef-spec/validation.json#273","valid":false,"errors":[{"instancePath":"/bar","schemaPath":"","keyword":"optionalProperties","params":{"error":"additional","additionalProperty":"bar"},"message":"must NOT have additional properties"}],"errorsText":"data/bar must NOT have additional properties","data":{"foo":"foo","bar":"bar"}}
+{"id":"jtd/json-typedef-spec/validation.json#274","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"foo"}}
+{"id":"jtd/json-typedef-spec/validation.json#275","valid":false,"errors":[{"instancePath":"/foo","schemaPath":"/optionalProperties/foo/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data/foo must be string","data":{"foo":123}}
+{"id":"jtd/json-typedef-spec/validation.json#276","valid":true,"errors":null,"errorsText":"No errors","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#277","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"foo","bar":"bar"}}
+{"id":"jtd/json-typedef-spec/validation.json#278","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"foo","bar":"bar"}}
+{"id":"jtd/json-typedef-spec/validation.json#279","valid":false,"errors":[{"instancePath":"/foo","schemaPath":"/properties/foo/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"},{"instancePath":"/bar","schemaPath":"/optionalProperties/bar/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data/foo must be string, data/bar must be string","data":{"foo":123,"bar":123}}
+{"id":"jtd/json-typedef-spec/validation.json#280","valid":false,"errors":[{"instancePath":"/baz","schemaPath":"","keyword":"properties","params":{"error":"additional","additionalProperty":"baz"},"message":"must NOT have additional properties"}],"errorsText":"data/baz must NOT have additional properties","data":{"foo":"foo","bar":"bar","baz":"baz"}}
+{"id":"jtd/json-typedef-spec/validation.json#281","valid":false,"errors":[{"instancePath":"","schemaPath":"/values","keyword":"values","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#282","valid":false,"errors":[{"instancePath":"","schemaPath":"/values","keyword":"values","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#283","valid":false,"errors":[{"instancePath":"","schemaPath":"/values","keyword":"values","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#284","valid":false,"errors":[{"instancePath":"","schemaPath":"/values","keyword":"values","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#285","valid":false,"errors":[{"instancePath":"","schemaPath":"/values","keyword":"values","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#286","valid":false,"errors":[{"instancePath":"","schemaPath":"/values","keyword":"values","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#287","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#288","valid":false,"errors":[{"instancePath":"","schemaPath":"/values","keyword":"values","params":{"type":"object","nullable":true},"message":"must be object or null"}],"errorsText":"data must be object or null","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#289","valid":false,"errors":[{"instancePath":"","schemaPath":"/values","keyword":"values","params":{"type":"object","nullable":true},"message":"must be object or null"}],"errorsText":"data must be object or null","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#290","valid":false,"errors":[{"instancePath":"","schemaPath":"/values","keyword":"values","params":{"type":"object","nullable":true},"message":"must be object or null"}],"errorsText":"data must be object or null","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#291","valid":false,"errors":[{"instancePath":"","schemaPath":"/values","keyword":"values","params":{"type":"object","nullable":true},"message":"must be object or null"}],"errorsText":"data must be object or null","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#292","valid":false,"errors":[{"instancePath":"","schemaPath":"/values","keyword":"values","params":{"type":"object","nullable":true},"message":"must be object or null"}],"errorsText":"data must be object or null","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#293","valid":true,"errors":null,"errorsText":"No errors","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#294","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"foo","bar":"bar","baz":"baz"}}
+{"id":"jtd/json-typedef-spec/validation.json#295","valid":false,"errors":[{"instancePath":"/bar","schemaPath":"/values/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"},{"instancePath":"/baz","schemaPath":"/values/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data/bar must be string, data/baz must be string","data":{"foo":"foo","bar":123,"baz":123}}
+{"id":"jtd/json-typedef-spec/validation.json#296","valid":false,"errors":[{"instancePath":"/foo","schemaPath":"/values/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"},{"instancePath":"/bar","schemaPath":"/values/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"},{"instancePath":"/baz","schemaPath":"/values/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data/foo must be string, data/bar must be string, data/baz must be string","data":{"foo":123,"bar":123,"baz":123}}
+{"id":"jtd/json-typedef-spec/validation.json#297","valid":true,"errors":null,"errorsText":"No errors","data":{"a0":{"b0":"c"},"a1":{},"a2":{"b0":"c"}}}
+{"id":"jtd/json-typedef-spec/validation.json#298","valid":false,"errors":[{"instancePath":"/a0/b0","schemaPath":"/values/values/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"},{"instancePath":"/a2/b1","schemaPath":"/values/values/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"},{"instancePath":"/a3","schemaPath":"/values/values","keyword":"values","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data/a0/b0 must be string, data/a2/b1 must be string, data/a3 must be object","data":{"a0":{"b0":null},"a1":{"b0":"c"},"a2":{"b0":"c","b1":null},"a3":null}}
+{"id":"jtd/json-typedef-spec/validation.json#299","valid":false,"errors":[{"instancePath":"","schemaPath":"/discriminator","keyword":"discriminator","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#300","valid":false,"errors":[{"instancePath":"","schemaPath":"/discriminator","keyword":"discriminator","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#301","valid":false,"errors":[{"instancePath":"","schemaPath":"/discriminator","keyword":"discriminator","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#302","valid":false,"errors":[{"instancePath":"","schemaPath":"/discriminator","keyword":"discriminator","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#303","valid":false,"errors":[{"instancePath":"","schemaPath":"/discriminator","keyword":"discriminator","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#304","valid":false,"errors":[{"instancePath":"","schemaPath":"/discriminator","keyword":"discriminator","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#305","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/json-typedef-spec/validation.json#306","valid":false,"errors":[{"instancePath":"","schemaPath":"/discriminator","keyword":"discriminator","params":{"type":"object","nullable":true},"message":"must be object or null"}],"errorsText":"data must be object or null","data":true}
+{"id":"jtd/json-typedef-spec/validation.json#307","valid":false,"errors":[{"instancePath":"","schemaPath":"/discriminator","keyword":"discriminator","params":{"type":"object","nullable":true},"message":"must be object or null"}],"errorsText":"data must be object or null","data":3.14}
+{"id":"jtd/json-typedef-spec/validation.json#308","valid":false,"errors":[{"instancePath":"","schemaPath":"/discriminator","keyword":"discriminator","params":{"type":"object","nullable":true},"message":"must be object or null"}],"errorsText":"data must be object or null","data":1}
+{"id":"jtd/json-typedef-spec/validation.json#309","valid":false,"errors":[{"instancePath":"","schemaPath":"/discriminator","keyword":"discriminator","params":{"type":"object","nullable":true},"message":"must be object or null"}],"errorsText":"data must be object or null","data":"foo"}
+{"id":"jtd/json-typedef-spec/validation.json#310","valid":false,"errors":[{"instancePath":"","schemaPath":"/discriminator","keyword":"discriminator","params":{"type":"object","nullable":true},"message":"must be object or null"}],"errorsText":"data must be object or null","data":[]}
+{"id":"jtd/json-typedef-spec/validation.json#311","valid":false,"errors":[{"instancePath":"","schemaPath":"/discriminator","keyword":"discriminator","params":{"error":"tag","tag":"foo"},"message":"tag \"foo\" must be string"}],"errorsText":"data tag \"foo\" must be string","data":{}}
+{"id":"jtd/json-typedef-spec/validation.json#312","valid":false,"errors":[{"instancePath":"/foo","schemaPath":"/discriminator","keyword":"discriminator","params":{"error":"tag","tag":"foo","tagValue":null},"message":"tag \"foo\" must be string"}],"errorsText":"data/foo tag \"foo\" must be string","data":{"foo":null}}
+{"id":"jtd/json-typedef-spec/validation.json#313","valid":false,"errors":[{"instancePath":"/foo","schemaPath":"/mapping","keyword":"discriminator","params":{"error":"mapping","tag":"foo","tagValue":"z"},"message":"value of tag \"foo\" must be in mapping"}],"errorsText":"data/foo value of tag \"foo\" must be in mapping","data":{"foo":"z"}}
+{"id":"jtd/json-typedef-spec/validation.json#314","valid":false,"errors":[{"instancePath":"/a","schemaPath":"/mapping/y/properties/a/type","keyword":"type","params":{"type":"float64","nullable":false},"message":"must be float64"}],"errorsText":"data/a must be float64","data":{"foo":"y","a":"a"}}
+{"id":"jtd/json-typedef-spec/validation.json#315","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"x","a":"a"}}
+{"id":"jtd/json-typedef-spec/serialize.json#0","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#1","valid":true,"errors":null,"errorsText":"No errors","data":true,"serialized":"true"}
+{"id":"jtd/json-typedef-spec/serialize.json#2","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#3","valid":true,"errors":null,"errorsText":"No errors","data":3.14,"serialized":"3.14"}
+{"id":"jtd/json-typedef-spec/serialize.json#4","valid":true,"errors":null,"errorsText":"No errors","data":"foo","serialized":"\"foo\""}
+{"id":"jtd/json-typedef-spec/serialize.json#5","valid":true,"errors":null,"errorsText":"No errors","data":[],"serialized":"[]"}
+{"id":"jtd/json-typedef-spec/serialize.json#6","valid":true,"errors":null,"errorsText":"No errors","data":{},"serialized":"{}"}
+{"id":"jtd/json-typedef-spec/serialize.json#7","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#8","valid":true,"errors":null,"errorsText":"No errors","data":{},"serialized":"{}"}
+{"id":"jtd/json-typedef-spec/serialize.json#9","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#10","valid":true,"errors":null,"errorsText":"No errors","data":true,"serialized":"true"}
+{"id":"jtd/json-typedef-spec/serialize.json#11","valid":true,"errors":null,"errorsText":"No errors","data":true,"serialized":"true"}
+{"id":"jtd/json-typedef-spec/serialize.json#12","valid":true,"errors":null,"errorsText":"No errors","data":true,"serialized":"true"}
+{"id":"jtd/json-typedef-spec/serialize.json#13","valid":true,"errors":null,"errorsText":"No errors","data":true,"serialized":"true"}
+{"id":"jtd/json-typedef-spec/serialize.json#14","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#15","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#16","valid":true,"errors":null,"errorsText":"No errors","data":[],"serialized":"[]"}
+{"id":"jtd/json-typedef-spec/serialize.json#17","valid":true,"errors":null,"errorsText":"No errors","data":true,"serialized":"true"}
+{"id":"jtd/json-typedef-spec/serialize.json#18","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#19","valid":true,"errors":null,"errorsText":"No errors","data":true,"serialized":"true"}
+{"id":"jtd/json-typedef-spec/serialize.json#20","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#21","valid":true,"errors":null,"errorsText":"No errors","data":3.14,"serialized":"3.14"}
+{"id":"jtd/json-typedef-spec/serialize.json#22","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#23","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#24","valid":true,"errors":null,"errorsText":"No errors","data":3.14,"serialized":"3.14"}
+{"id":"jtd/json-typedef-spec/serialize.json#25","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#26","valid":true,"errors":null,"errorsText":"No errors","data":3.14,"serialized":"3.14"}
+{"id":"jtd/json-typedef-spec/serialize.json#27","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#28","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#29","valid":true,"errors":null,"errorsText":"No errors","data":3.14,"serialized":"3.14"}
+{"id":"jtd/json-typedef-spec/serialize.json#30","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#31","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#32","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#33","valid":true,"errors":null,"errorsText":"No errors","data":-128,"serialized":"-128"}
+{"id":"jtd/json-typedef-spec/serialize.json#34","valid":true,"errors":null,"errorsText":"No errors","data":127,"serialized":"127"}
+{"id":"jtd/json-typedef-spec/serialize.json#35","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#36","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#37","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#38","valid":true,"errors":null,"errorsText":"No errors","data":0,"serialized":"0"}
+{"id":"jtd/json-typedef-spec/serialize.json#39","valid":true,"errors":null,"errorsText":"No errors","data":255,"serialized":"255"}
+{"id":"jtd/json-typedef-spec/serialize.json#40","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#41","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#42","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#43","valid":true,"errors":null,"errorsText":"No errors","data":-32768,"serialized":"-32768"}
+{"id":"jtd/json-typedef-spec/serialize.json#44","valid":true,"errors":null,"errorsText":"No errors","data":32767,"serialized":"32767"}
+{"id":"jtd/json-typedef-spec/serialize.json#45","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#46","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#47","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#48","valid":true,"errors":null,"errorsText":"No errors","data":0,"serialized":"0"}
+{"id":"jtd/json-typedef-spec/serialize.json#49","valid":true,"errors":null,"errorsText":"No errors","data":65535,"serialized":"65535"}
+{"id":"jtd/json-typedef-spec/serialize.json#50","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#51","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#52","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#53","valid":true,"errors":null,"errorsText":"No errors","data":-2147483648,"serialized":"-2147483648"}
+{"id":"jtd/json-typedef-spec/serialize.json#54","valid":true,"errors":null,"errorsText":"No errors","data":2147483647,"serialized":"2147483647"}
+{"id":"jtd/json-typedef-spec/serialize.json#55","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#56","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#57","valid":true,"errors":null,"errorsText":"No errors","data":1,"serialized":"1"}
+{"id":"jtd/json-typedef-spec/serialize.json#58","valid":true,"errors":null,"errorsText":"No errors","data":0,"serialized":"0"}
+{"id":"jtd/json-typedef-spec/serialize.json#59","valid":true,"errors":null,"errorsText":"No errors","data":4294967295,"serialized":"4294967295"}
+{"id":"jtd/json-typedef-spec/serialize.json#60","valid":true,"errors":null,"errorsText":"No errors","data":"foo","serialized":"\"foo\""}
+{"id":"jtd/json-typedef-spec/serialize.json#61","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#62","valid":true,"errors":null,"errorsText":"No errors","data":"foo","serialized":"\"foo\""}
+{"id":"jtd/json-typedef-spec/serialize.json#63","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#64","valid":true,"errors":null,"errorsText":"No errors","data":"1985-04-12T23:20:50.52Z","serialized":"\"1985-04-12T23:20:50.52Z\""}
+{"id":"jtd/json-typedef-spec/serialize.json#65","valid":true,"errors":null,"errorsText":"No errors","data":"1996-12-19T16:39:57-08:00","serialized":"\"1996-12-19T16:39:57-08:00\""}
+{"id":"jtd/json-typedef-spec/serialize.json#66","valid":true,"errors":null,"errorsText":"No errors","data":"1990-12-31T23:59:60Z","serialized":"\"1990-12-31T23:59:60Z\""}
+{"id":"jtd/json-typedef-spec/serialize.json#67","valid":true,"errors":null,"errorsText":"No errors","data":"1990-12-31T15:59:60-08:00","serialized":"\"1990-12-31T15:59:60-08:00\""}
+{"id":"jtd/json-typedef-spec/serialize.json#68","valid":true,"errors":null,"errorsText":"No errors","data":"1937-01-01T12:00:27.87+00:20","serialized":"\"1937-01-01T12:00:27.87+00:20\""}
+{"id":"jtd/json-typedef-spec/serialize.json#69","valid":true,"errors":null,"errorsText":"No errors","data":"foo","serialized":"\"foo\""}
+{"id":"jtd/json-typedef-spec/serialize.json#70","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#71","valid":true,"errors":null,"errorsText":"No errors","data":"foo","serialized":"\"foo\""}
+{"id":"jtd/json-typedef-spec/serialize.json#72","valid":true,"errors":null,"errorsText":"No errors","data":"bar","serialized":"\"bar\""}
+{"id":"jtd/json-typedef-spec/serialize.json#73","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#74","valid":true,"errors":null,"errorsText":"No errors","data":[],"serialized":"[]"}
+{"id":"jtd/json-typedef-spec/serialize.json#75","valid":true,"errors":null,"errorsText":"No errors","data":["foo","bar","baz"],"serialized":"[\"foo\",\"bar\",\"baz\"]"}
+{"id":"jtd/json-typedef-spec/serialize.json#76","valid":true,"errors":null,"errorsText":"No errors","data":[[],["foo"],["foo","bar","baz"]],"serialized":"[[],[\"foo\"],[\"foo\",\"bar\",\"baz\"]]"}
+{"id":"jtd/json-typedef-spec/serialize.json#77","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#78","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"foo"},"serialized":"{\"foo\":\"foo\"}"}
+{"id":"jtd/json-typedef-spec/serialize.json#79","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"foo"},"serialized":"{\"foo\":\"foo\"}"}
+{"id":"jtd/json-typedef-spec/serialize.json#80","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"foo","bar":"bar"},"serialized":"{\"foo\":\"foo\",\"bar\":\"bar\"}"}
+{"id":"jtd/json-typedef-spec/serialize.json#81","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"foo"},"serialized":"{\"foo\":\"foo\"}"}
+{"id":"jtd/json-typedef-spec/serialize.json#82","valid":true,"errors":null,"errorsText":"No errors","data":{},"serialized":"{}"}
+{"id":"jtd/json-typedef-spec/serialize.json#83","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"foo"},"serialized":"{\"foo\":\"foo\"}"}
+{"id":"jtd/json-typedef-spec/serialize.json#84","valid":true,"errors":null,"errorsText":"No errors","data":{},"serialized":"{}"}
+{"id":"jtd/json-typedef-spec/serialize.json#85","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"foo","bar":"bar"},"serialized":"{\"foo\":\"foo\",\"bar\":\"bar\"}"}
+{"id":"jtd/json-typedef-spec/serialize.json#86","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"foo","bar":"bar"},"serialized":"{\"foo\":\"foo\",\"bar\":\"bar\"}"}
+{"id":"jtd/json-typedef-spec/serialize.json#87","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#88","valid":true,"errors":null,"errorsText":"No errors","data":{},"serialized":"{}"}
+{"id":"jtd/json-typedef-spec/serialize.json#89","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"foo","bar":"bar","baz":"baz"},"serialized":"{\"foo\":\"foo\",\"bar\":\"bar\",\"baz\":\"baz\"}"}
+{"id":"jtd/json-typedef-spec/serialize.json#90","valid":true,"errors":null,"errorsText":"No errors","data":{"a0":{"b0":"c"},"a1":{},"a2":{"b0":"c"}},"serialized":"{\"a0\":{\"b0\":\"c\"},\"a1\":{},\"a2\":{\"b0\":\"c\"}}"}
+{"id":"jtd/json-typedef-spec/serialize.json#91","valid":true,"errors":null,"errorsText":"No errors","data":null,"serialized":"null"}
+{"id":"jtd/json-typedef-spec/serialize.json#92","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"x","a":"a"},"serialized":"{\"foo\":\"x\",\"a\":\"a\"}"}
+{"id":"jtd/json-typedef-spec/parse.json#0","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#1","parsed":true,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#2","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#3","parsed":3.14,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#4","parsed":"foo","parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#5","parsed":[],"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#6","parsed":{},"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#7","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#8","parsed":{},"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#9","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#10","parsed":true,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#11","parsed":true,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#12","parsed":true,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#13","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#14","parsed":true,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#15","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#16","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#17","parsed":[],"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#18","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#19","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#20","parsed":true,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#21","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#22","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#23","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#24","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#25","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#26","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#27","parsed":true,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#28","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#29","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#30","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#31","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#32","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#33","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#34","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#35","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#36","parsed":3.14,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#37","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#38","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#39","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#40","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#41","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#42","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#43","parsed":3.14,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#44","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#45","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#46","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#47","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#48","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#49","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#50","parsed":3.14,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#51","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#52","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#53","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#54","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#55","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#56","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#57","parsed":3.14,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#58","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#59","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#60","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#61","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#62","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#63","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#64","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#65","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#66","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#67","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#68","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#69","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#70","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#71","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#72","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#73","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#74","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#75","parsed":-128,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#76","parsed":127,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#77","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#78","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#79","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#80","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#81","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#82","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#83","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#84","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#85","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#86","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#87","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#88","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#89","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#90","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#91","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#92","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#93","parsed":0,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#94","parsed":255,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#95","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#96","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#97","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#98","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#99","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#100","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#101","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#102","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#103","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#104","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#105","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#106","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#107","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#108","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#109","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#110","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#111","parsed":-32768,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#112","parsed":32767,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#113","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#114","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#115","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#116","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#117","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#118","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#119","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#120","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#121","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#122","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#123","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#124","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#125","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#126","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#127","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#128","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#129","parsed":0,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#130","parsed":65535,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#131","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#132","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#133","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#134","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#135","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#136","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#137","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#138","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#139","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#140","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#141","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#142","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#143","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#144","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#145","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#146","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#147","parsed":-2147483648,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#148","parsed":2147483647,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#149","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#150","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#151","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#152","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#153","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#154","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#155","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#156","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#157","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#158","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#159","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#160","parsed":1,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#161","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#162","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#163","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#164","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#165","parsed":0,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#166","parsed":4294967295,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#167","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#168","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#169","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#170","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#171","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#172","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#173","parsed":"foo","parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#174","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#175","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#176","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#177","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#178","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#179","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#180","parsed":"foo","parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#181","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#182","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#183","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#184","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#185","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#186","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#187","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#188","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#189","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#190","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#191","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#192","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#193","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#194","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#195","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#196","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#197","parsed":"1985-04-12T23:20:50.52Z","parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#198","parsed":"1996-12-19T16:39:57-08:00","parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#199","parsed":"1990-12-31T23:59:60Z","parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#200","parsed":"1990-12-31T15:59:60-08:00","parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#201","parsed":"1937-01-01T12:00:27.87+00:20","parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#202","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#203","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#204","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#205","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#206","parsed":"foo","parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#207","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#208","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#209","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#210","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#211","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#212","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#213","parsed":"foo","parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#214","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#215","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#216","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#217","parsed":"bar","parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#218","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#219","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#220","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#221","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#222","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#223","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#224","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#225","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#226","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#227","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#228","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#229","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#230","parsed":[],"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#231","parsed":["foo","bar","baz"],"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#232","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#233","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#234","parsed":[[],["foo"],["foo","bar","baz"]],"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#235","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#236","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#237","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#238","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#239","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#240","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#241","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#242","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#243","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#244","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#245","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#246","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#247","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#248","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#249","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#250","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#251","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#252","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#253","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#254","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#255","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#256","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#257","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#258","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#259","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#260","parsed":{"foo":"foo"},"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#261","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#262","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#263","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#264","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#265","parsed":{"foo":"foo"},"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#266","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#267","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#268","parsed":{"foo":"foo","bar":"bar"},"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#269","parsed":{"foo":"foo"},"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#270","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#271","parsed":{},"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#272","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#273","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#274","parsed":{"foo":"foo"},"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#275","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#276","parsed":{},"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#277","parsed":{"foo":"foo","bar":"bar"},"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#278","parsed":{"foo":"foo","bar":"bar"},"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#279","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#280","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#281","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#282","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#283","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#284","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#285","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#286","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#287","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#288","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#289","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#290","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#291","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#292","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#293","parsed":{},"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#294","parsed":{"foo":"foo","bar":"bar","baz":"baz"},"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#295","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#296","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#297","parsed":{"a0":{"b0":"c"},"a1":{},"a2":{"b0":"c"}},"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#298","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#299","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#300","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#301","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#302","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#303","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#304","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#305","parsed":null,"parseFailed":false}
+{"id":"jtd/json-typedef-spec/parse.json#306","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#307","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#308","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#309","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#310","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#311","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#312","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#313","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#314","parsed":null,"parseFailed":true}
+{"id":"jtd/json-typedef-spec/parse.json#315","parsed":{"foo":"x","a":"a"},"parseFailed":false}
+{"id":"jtd/issues/1501/valid","valid":true,"errors":null,"errorsText":"No errors","data":{"prop0":0,"prop1":1,"prop2":2,"prop3":3,"prop4":4,"prop5":5,"prop6":6,"prop7":7,"prop8":8,"prop9":9}}
+{"id":"jtd/issues/1501/invalid","valid":false,"errors":[{"instancePath":"/prop1","schemaPath":"/properties/prop1/type","keyword":"type","params":{"type":"uint16","nullable":false},"message":"must be uint16"}],"errorsText":"data/prop1 must be uint16","data":{"prop0":0,"prop1":-1,"prop2":-2,"prop3":-3,"prop4":-4,"prop5":-5,"prop6":-6,"prop7":-7,"prop8":-8,"prop9":-9}}
+{"id":"jtd/issues/1949/values","valid":true,"errors":null,"errorsText":"No errors","data":{"prop1":1,"prop2":2}}
+{"id":"jtd/issues/1949/object","valid":true,"errors":null,"errorsText":"No errors","data":{}}
+{"id":"jtd/issues/1949/null","valid":false,"errors":[{"instancePath":"","schemaPath":"/values","keyword":"values","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":null}
+{"id":"jtd/issues/1949/number","valid":false,"errors":[{"instancePath":"","schemaPath":"/values","keyword":"values","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":1}
+{"id":"jtd/issues/1949/string","valid":false,"errors":[{"instancePath":"","schemaPath":"/values","keyword":"values","params":{"type":"object","nullable":false},"message":"must be object"}],"errorsText":"data must be object","data":"foo"}
+{"id":"jtd/issues/1949/nullable-values","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/issues/1949/nullable-number","valid":false,"errors":[{"instancePath":"","schemaPath":"/values","keyword":"values","params":{"type":"object","nullable":true},"message":"must be object or null"}],"errorsText":"data must be object or null","data":1}
+{"id":"jtd/issues/1971/manual","valid":true,"errors":null,"errorsText":"No errors","data":{"tag":"manual","first":1,"second":1,"third":1,"fourth":1,"fifth":1,"sixth":1,"additionalOne":1,"additionalTwo":1}}
+{"id":"jtd/issues/1971/auto","valid":true,"errors":null,"errorsText":"No errors","data":{"tag":"auto","first":1,"second":1,"third":1,"fourth":1,"fifth":1,"sixth":1,"additionalThree":1}}
+{"id":"jtd/issues/1971/bad","valid":false,"errors":[{"instancePath":"","schemaPath":"/mapping/manual/properties/additionalTwo","keyword":"properties","params":{"error":"missing","missingProperty":"additionalTwo"},"message":"must have property 'additionalTwo'"}],"errorsText":"data must have property 'additionalTwo'","data":{"tag":"manual","first":1,"second":1,"third":1,"fourth":1,"fifth":1,"sixth":1,"additionalOne":1,"additionalThree":1}}
+{"id":"jtd/issues/2001/all","valid":true,"errors":null,"errorsText":"No errors","data":{"prop0":0,"prop1":1,"prop2":2},"serialized":"{\"prop0\":0,\"prop1\":1,\"prop2\":2}"}
+{"id":"jtd/issues/2001/partial","valid":true,"errors":null,"errorsText":"No errors","data":{"prop1":1,"prop2":2},"serialized":"{\"prop1\":1,\"prop2\":2}"}
+{"id":"jtd/issues/2001/extra","valid":true,"errors":null,"errorsText":"No errors","data":{"prop0":0,"prop1":1,"prop2":2,"foo":"bar"},"serialized":"{\"prop0\":0,\"prop1\":1,\"prop2\":2,\"foo\":\"bar\"}"}
+{"id":"jtd/issues/2001/extra-only","valid":true,"errors":null,"errorsText":"No errors","data":{"foo":"bar"},"serialized":"{\"foo\":\"bar\"}"}
+{"id":"jtd/timestamps/default/datetime","valid":true,"errors":null,"errorsText":"No errors","data":"2021-05-03T05:24:43.906Z"}
+{"id":"jtd/timestamps/default/date","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":"2021-05-03"}
+{"id":"jtd/timestamps/default/foo","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":"foo"}
+{"id":"jtd/timestamps/default/number","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":123}
+{"id":"jtd/timestamps/string/datetime","valid":true,"errors":null,"errorsText":"No errors","data":"2021-05-03T05:24:43.906Z"}
+{"id":"jtd/timestamps/string/date","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":"2021-05-03"}
+{"id":"jtd/timestamps/string/foo","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":"foo"}
+{"id":"jtd/timestamps/string/number","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":123}
+{"id":"jtd/timestamps/date-str/datetime","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":"2021-05-03T05:24:43.906Z"}
+{"id":"jtd/timestamps/date-str/date","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":"2021-05-03"}
+{"id":"jtd/timestamps/date-str/foo","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":"foo"}
+{"id":"jtd/timestamps/date-str/number","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":123}
+{"id":"jtd/timestamps/allowDate/datetime","valid":true,"errors":null,"errorsText":"No errors","data":"2021-05-03T05:24:43.906Z"}
+{"id":"jtd/timestamps/allowDate/date","valid":true,"errors":null,"errorsText":"No errors","data":"2021-05-03"}
+{"id":"jtd/timestamps/allowDate/foo","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":"foo"}
+{"id":"jtd/timestamps/allowDate/number","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":123}
+{"id":"jtd/timestamps/allowDate-string/datetime","valid":true,"errors":null,"errorsText":"No errors","data":"2021-05-03T05:24:43.906Z"}
+{"id":"jtd/timestamps/allowDate-string/date","valid":true,"errors":null,"errorsText":"No errors","data":"2021-05-03"}
+{"id":"jtd/timestamps/allowDate-string/foo","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":"foo"}
+{"id":"jtd/timestamps/allowDate-string/number","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":123}
+{"id":"jtd/timestamps/leap-valid","valid":true,"errors":null,"errorsText":"No errors","data":"2020-02-29T23:59:60Z"}
+{"id":"jtd/timestamps/leap-invalid","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"timestamp","nullable":false},"message":"must be timestamp"}],"errorsText":"data must be timestamp","data":"2021-02-29T23:59:59Z"}
+{"id":"jtd/timestamps/tz-offset","valid":true,"errors":null,"errorsText":"No errors","data":"2021-05-03T05:24:43.906+01:30"}
+{"id":"jtd/timestamps/space-sep","valid":true,"errors":null,"errorsText":"No errors","data":"2021-05-03 05:24:43Z"}
+{"id":"jtd/int32range/default/int32/0","valid":true,"errors":null,"errorsText":"No errors","data":-2147483648}
+{"id":"jtd/int32range/default/int32/1","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":false},"message":"must be int32"}],"errorsText":"data must be int32","data":-2147483649}
+{"id":"jtd/int32range/default/int32/2","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":false},"message":"must be int32"}],"errorsText":"data must be int32","data":-9007199254740991}
+{"id":"jtd/int32range/default/int32/3","valid":true,"errors":null,"errorsText":"No errors","data":2147483647}
+{"id":"jtd/int32range/default/int32/4","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":false},"message":"must be int32"}],"errorsText":"data must be int32","data":2147483648}
+{"id":"jtd/int32range/default/int32/5","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int32","nullable":false},"message":"must be int32"}],"errorsText":"data must be int32","data":9007199254740991}
+{"id":"jtd/int32range/default/uint32/0","valid":true,"errors":null,"errorsText":"No errors","data":0}
+{"id":"jtd/int32range/default/uint32/1","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":false},"message":"must be uint32"}],"errorsText":"data must be uint32","data":-1}
+{"id":"jtd/int32range/default/uint32/2","valid":true,"errors":null,"errorsText":"No errors","data":4294967295}
+{"id":"jtd/int32range/default/uint32/3","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":false},"message":"must be uint32"}],"errorsText":"data must be uint32","data":4294967296}
+{"id":"jtd/int32range/default/uint32/4","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":false},"message":"must be uint32"}],"errorsText":"data must be uint32","data":9007199254740991}
+{"id":"jtd/int32range/false/int32/0","valid":true,"errors":null,"errorsText":"No errors","data":-2147483648}
+{"id":"jtd/int32range/false/int32/1","valid":true,"errors":null,"errorsText":"No errors","data":-2147483649}
+{"id":"jtd/int32range/false/int32/2","valid":true,"errors":null,"errorsText":"No errors","data":-9007199254740991}
+{"id":"jtd/int32range/false/int32/3","valid":true,"errors":null,"errorsText":"No errors","data":2147483647}
+{"id":"jtd/int32range/false/int32/4","valid":true,"errors":null,"errorsText":"No errors","data":2147483648}
+{"id":"jtd/int32range/false/int32/5","valid":true,"errors":null,"errorsText":"No errors","data":9007199254740991}
+{"id":"jtd/int32range/false/uint32/0","valid":true,"errors":null,"errorsText":"No errors","data":0}
+{"id":"jtd/int32range/false/uint32/1","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint32","nullable":false},"message":"must be uint32"}],"errorsText":"data must be uint32","data":-1}
+{"id":"jtd/int32range/false/uint32/2","valid":true,"errors":null,"errorsText":"No errors","data":4294967295}
+{"id":"jtd/int32range/false/uint32/3","valid":true,"errors":null,"errorsText":"No errors","data":4294967296}
+{"id":"jtd/int32range/false/uint32/4","valid":true,"errors":null,"errorsText":"No errors","data":9007199254740991}
+{"id":"jtd/specialNumbers/fast/serialize","valid":true,"errors":null,"errorsText":"No errors","data":1.5,"serialized":"1.5"}
+{"id":"jtd/specialNumbers/null/serialize","valid":true,"errors":null,"errorsText":"No errors","data":1.5,"serialized":"1.5"}
+{"id":"jtd/parse/int32/int32-ok","parsed":-2147483648,"parseFailed":false}
+{"id":"jtd/parse/int32/int32-over","parsed":null,"parseFailed":true}
+{"id":"jtd/parse/int32/str","parsed":null,"parseFailed":true}
+{"id":"jtd/parse/int32/bad-json","parsed":null,"parseFailed":true}
+{"id":"jtd/curated/type/int8/0","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":false},"message":"must be int8"}],"errorsText":"data must be int8","data":-129}
+{"id":"jtd/curated/type/int8/nullable/0","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":true},"message":"must be int8 or null"}],"errorsText":"data must be int8 or null","data":-129}
+{"id":"jtd/curated/type/int8/1","valid":true,"errors":null,"errorsText":"No errors","data":-128}
+{"id":"jtd/curated/type/int8/nullable/1","valid":true,"errors":null,"errorsText":"No errors","data":-128}
+{"id":"jtd/curated/type/int8/2","valid":true,"errors":null,"errorsText":"No errors","data":127}
+{"id":"jtd/curated/type/int8/nullable/2","valid":true,"errors":null,"errorsText":"No errors","data":127}
+{"id":"jtd/curated/type/int8/3","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":false},"message":"must be int8"}],"errorsText":"data must be int8","data":128}
+{"id":"jtd/curated/type/int8/nullable/3","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":true},"message":"must be int8 or null"}],"errorsText":"data must be int8 or null","data":128}
+{"id":"jtd/curated/type/int8/4","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":false},"message":"must be int8"}],"errorsText":"data must be int8","data":1.5}
+{"id":"jtd/curated/type/int8/nullable/4","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int8","nullable":true},"message":"must be int8 or null"}],"errorsText":"data must be int8 or null","data":1.5}
+{"id":"jtd/curated/type/int8/5","valid":true,"errors":null,"errorsText":"No errors","data":0}
+{"id":"jtd/curated/type/int8/nullable/5","valid":true,"errors":null,"errorsText":"No errors","data":0}
+{"id":"jtd/curated/type/uint8/0","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":false},"message":"must be uint8"}],"errorsText":"data must be uint8","data":-1}
+{"id":"jtd/curated/type/uint8/nullable/0","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":true},"message":"must be uint8 or null"}],"errorsText":"data must be uint8 or null","data":-1}
+{"id":"jtd/curated/type/uint8/1","valid":true,"errors":null,"errorsText":"No errors","data":0}
+{"id":"jtd/curated/type/uint8/nullable/1","valid":true,"errors":null,"errorsText":"No errors","data":0}
+{"id":"jtd/curated/type/uint8/2","valid":true,"errors":null,"errorsText":"No errors","data":255}
+{"id":"jtd/curated/type/uint8/nullable/2","valid":true,"errors":null,"errorsText":"No errors","data":255}
+{"id":"jtd/curated/type/uint8/3","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":false},"message":"must be uint8"}],"errorsText":"data must be uint8","data":256}
+{"id":"jtd/curated/type/uint8/nullable/3","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":true},"message":"must be uint8 or null"}],"errorsText":"data must be uint8 or null","data":256}
+{"id":"jtd/curated/type/uint8/4","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/curated/type/uint8/nullable/4","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/curated/type/int16/0","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":false},"message":"must be int16"}],"errorsText":"data must be int16","data":-32769}
+{"id":"jtd/curated/type/int16/nullable/0","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":true},"message":"must be int16 or null"}],"errorsText":"data must be int16 or null","data":-32769}
+{"id":"jtd/curated/type/int16/1","valid":true,"errors":null,"errorsText":"No errors","data":-32768}
+{"id":"jtd/curated/type/int16/nullable/1","valid":true,"errors":null,"errorsText":"No errors","data":-32768}
+{"id":"jtd/curated/type/int16/2","valid":true,"errors":null,"errorsText":"No errors","data":32767}
+{"id":"jtd/curated/type/int16/nullable/2","valid":true,"errors":null,"errorsText":"No errors","data":32767}
+{"id":"jtd/curated/type/int16/3","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":false},"message":"must be int16"}],"errorsText":"data must be int16","data":32768}
+{"id":"jtd/curated/type/int16/nullable/3","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"int16","nullable":true},"message":"must be int16 or null"}],"errorsText":"data must be int16 or null","data":32768}
+{"id":"jtd/curated/type/uint16/0","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":false},"message":"must be uint16"}],"errorsText":"data must be uint16","data":-1}
+{"id":"jtd/curated/type/uint16/nullable/0","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":true},"message":"must be uint16 or null"}],"errorsText":"data must be uint16 or null","data":-1}
+{"id":"jtd/curated/type/uint16/1","valid":true,"errors":null,"errorsText":"No errors","data":0}
+{"id":"jtd/curated/type/uint16/nullable/1","valid":true,"errors":null,"errorsText":"No errors","data":0}
+{"id":"jtd/curated/type/uint16/2","valid":true,"errors":null,"errorsText":"No errors","data":65535}
+{"id":"jtd/curated/type/uint16/nullable/2","valid":true,"errors":null,"errorsText":"No errors","data":65535}
+{"id":"jtd/curated/type/uint16/3","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":false},"message":"must be uint16"}],"errorsText":"data must be uint16","data":65536}
+{"id":"jtd/curated/type/uint16/nullable/3","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint16","nullable":true},"message":"must be uint16 or null"}],"errorsText":"data must be uint16 or null","data":65536}
+{"id":"jtd/curated/type/float32/0","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/curated/type/float32/nullable/0","valid":true,"errors":null,"errorsText":"No errors","data":1}
+{"id":"jtd/curated/type/float32/1","valid":true,"errors":null,"errorsText":"No errors","data":1.5}
+{"id":"jtd/curated/type/float32/nullable/1","valid":true,"errors":null,"errorsText":"No errors","data":1.5}
+{"id":"jtd/curated/type/float32/2","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float32","nullable":false},"message":"must be float32"}],"errorsText":"data must be float32","data":"1"}
+{"id":"jtd/curated/type/float32/nullable/2","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float32","nullable":true},"message":"must be float32 or null"}],"errorsText":"data must be float32 or null","data":"1"}
+{"id":"jtd/curated/type/float32/3","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float32","nullable":false},"message":"must be float32"}],"errorsText":"data must be float32","data":null}
+{"id":"jtd/curated/type/float32/nullable/3","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/curated/type/float32/4","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float32","nullable":false},"message":"must be float32"}],"errorsText":"data must be float32","data":true}
+{"id":"jtd/curated/type/float32/nullable/4","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float32","nullable":true},"message":"must be float32 or null"}],"errorsText":"data must be float32 or null","data":true}
+{"id":"jtd/curated/type/float64/0","valid":true,"errors":null,"errorsText":"No errors","data":-10000000000}
+{"id":"jtd/curated/type/float64/nullable/0","valid":true,"errors":null,"errorsText":"No errors","data":-10000000000}
+{"id":"jtd/curated/type/float64/1","valid":true,"errors":null,"errorsText":"No errors","data":0.25}
+{"id":"jtd/curated/type/float64/nullable/1","valid":true,"errors":null,"errorsText":"No errors","data":0.25}
+{"id":"jtd/curated/type/float64/2","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float64","nullable":false},"message":"must be float64"}],"errorsText":"data must be float64","data":"1"}
+{"id":"jtd/curated/type/float64/nullable/2","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float64","nullable":true},"message":"must be float64 or null"}],"errorsText":"data must be float64 or null","data":"1"}
+{"id":"jtd/curated/type/float64/3","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float64","nullable":false},"message":"must be float64"}],"errorsText":"data must be float64","data":null}
+{"id":"jtd/curated/type/float64/nullable/3","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/curated/type/float64/4","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float64","nullable":false},"message":"must be float64"}],"errorsText":"data must be float64","data":false}
+{"id":"jtd/curated/type/float64/nullable/4","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"float64","nullable":true},"message":"must be float64 or null"}],"errorsText":"data must be float64 or null","data":false}
+{"id":"jtd/curated/type/boolean/0","valid":true,"errors":null,"errorsText":"No errors","data":true}
+{"id":"jtd/curated/type/boolean/nullable/0","valid":true,"errors":null,"errorsText":"No errors","data":true}
+{"id":"jtd/curated/type/boolean/1","valid":true,"errors":null,"errorsText":"No errors","data":false}
+{"id":"jtd/curated/type/boolean/nullable/1","valid":true,"errors":null,"errorsText":"No errors","data":false}
+{"id":"jtd/curated/type/boolean/2","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"boolean","nullable":false},"message":"must be boolean"}],"errorsText":"data must be boolean","data":1}
+{"id":"jtd/curated/type/boolean/nullable/2","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"boolean","nullable":true},"message":"must be boolean or null"}],"errorsText":"data must be boolean or null","data":1}
+{"id":"jtd/curated/type/boolean/3","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"boolean","nullable":false},"message":"must be boolean"}],"errorsText":"data must be boolean","data":"true"}
+{"id":"jtd/curated/type/boolean/nullable/3","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"boolean","nullable":true},"message":"must be boolean or null"}],"errorsText":"data must be boolean or null","data":"true"}
+{"id":"jtd/curated/type/boolean/4","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"boolean","nullable":false},"message":"must be boolean"}],"errorsText":"data must be boolean","data":null}
+{"id":"jtd/curated/type/boolean/nullable/4","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/curated/type/string/0","valid":true,"errors":null,"errorsText":"No errors","data":"x"}
+{"id":"jtd/curated/type/string/nullable/0","valid":true,"errors":null,"errorsText":"No errors","data":"x"}
+{"id":"jtd/curated/type/string/1","valid":true,"errors":null,"errorsText":"No errors","data":""}
+{"id":"jtd/curated/type/string/nullable/1","valid":true,"errors":null,"errorsText":"No errors","data":""}
+{"id":"jtd/curated/type/string/2","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data must be string","data":1}
+{"id":"jtd/curated/type/string/nullable/2","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"string","nullable":true},"message":"must be string or null"}],"errorsText":"data must be string or null","data":1}
+{"id":"jtd/curated/type/string/3","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data must be string","data":null}
+{"id":"jtd/curated/type/string/nullable/3","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/curated/type/string/4","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"string","nullable":false},"message":"must be string"}],"errorsText":"data must be string","data":false}
+{"id":"jtd/curated/type/string/nullable/4","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"string","nullable":true},"message":"must be string or null"}],"errorsText":"data must be string or null","data":false}
+{"id":"jtd/curated/enum/nullable","valid":true,"errors":null,"errorsText":"No errors","data":null}
+{"id":"jtd/curated/errors/verbose","valid":false,"errors":[{"instancePath":"/a","schemaPath":"/properties/a/type","keyword":"type","params":{"type":"uint8","nullable":false},"message":"must be uint8","schema":"uint8","parentSchema":{"type":"uint8"},"data":300},{"instancePath":"/b","schemaPath":"","keyword":"properties","params":{"error":"additional","additionalProperty":"b"},"message":"must NOT have additional properties","schema":{"a":{"type":"uint8"}},"parentSchema":{"properties":{"a":{"type":"uint8"}}},"data":{"a":300,"b":1}}],"errorsText":"data/a must be uint8, data/b must NOT have additional properties","data":{"a":300,"b":1}}
+{"id":"jtd/curated/errors/no-messages","valid":false,"errors":[{"instancePath":"","schemaPath":"/type","keyword":"type","params":{"type":"uint8","nullable":false}}],"errorsText":"data undefined","data":300}
+{"id":"jtd/curated/ref/missing-ctx","valid":false,"errors":[{"instancePath":"/x","schemaPath":"/definitions/a/properties/x/type","keyword":"type","params":{"type":"uint8","nullable":false},"message":"must be uint8"}],"errorsText":"data/x must be uint8","data":{"x":-1}}
+{"id":"jtd/curated/discriminator/nullable-data","compile":{"ok":false,"kind":"Error","message":"schema is invalid: data/discriminator must NOT have additional properties, data must have property 'ref', data must have property 'type', data must have property 'enum', data must have property 'elements', data must have property 'properties', data must have property 'optionalProperties', data/mapping/a must have property 'properties', data/mapping/a must have property 'optionalProperties', data/mapping/a must match a schema in union, data must have property 'values', data must match a schema in union"}}
+{"id":"jtd/curated/discriminator/type-error","compile":{"ok":false,"kind":"Error","message":"schema is invalid: data/discriminator must NOT have additional properties, data must have property 'ref', data must have property 'type', data must have property 'enum', data must have property 'elements', data must have property 'properties', data must have property 'optionalProperties', data/mapping/a must have property 'properties', data/mapping/a must have property 'optionalProperties', data/mapping/a must match a schema in union, data must have property 'values', data must match a schema in union"}}

@@ -206,6 +206,10 @@ pub struct Options {
     pub dynamic_ref: bool = false
     pub jtd: bool = false
     pub int32range: bool = true
+    pub timestamp: str = ""
+    pub allow_date: bool = false
+    pub parse_date: bool = false
+    pub special_numbers: str = "fast"
     pub multiple_of_precision: Option<u8> = .None
     pub formats: Map<str, str> = Map.new<str, str>()
     pub schemas: Map<str, std.json.Value> = Map.new<str, std.json.Value>()
@@ -492,6 +496,25 @@ pub fn options_from_json(obj: std.json.Value) -> Options {
     }
     if flag_in(obj, "jtd", "jtd") is .Some(b) {
         o.jtd = b
+    }
+    if flag_in(obj, "int32range", "int32range") is .Some(b) {
+        o.int32range = b
+    }
+    if flag_in(obj, "allowDate", "allow_date") is .Some(b) {
+        o.allow_date = b
+    }
+    if flag_in(obj, "parseDate", "parse_date") is .Some(b) {
+        o.parse_date = b
+    }
+    if obj.get_view("timestamp") is .Some(v) {
+        if v.as_str() is .Some(s) {
+            o.timestamp = s.clone()
+        }
+    }
+    if obj.get_view("specialNumbers") is .Some(v) {
+        if v.as_str() is .Some(s) {
+            o.special_numbers = s.clone()
+        }
     }
     if flag_in(obj, "ownProperties", "own_properties") is .Some(b) {
         o.own_properties = b

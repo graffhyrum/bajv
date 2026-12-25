@@ -1,0 +1,1299 @@
+namespace bajv.jtd
+
+// JSON Type Definition: compiler, interpreter, serializer and parser.
+// Mirrors AJV 8.20.0 `ajv/dist/jtd`: root errSchemaPath is "" (not "#"),
+// JTD ErrorObject params/messages, RFC 3339 timestamps and integer bounds.
+
+pub struct Plan {
+    pub root: Node
+    pub definitions: Map<str, Node>
+}
+
+pub struct Node {
+    pub form: Form
+    pub nullable: bool = false
+    pub path: str = ""
+    pub discriminator_tag: str = ""
+    pub schema_json: std.json.Value = std.json.Value.Null
+    pub keyword_json: std.json.Value = std.json.Value.Null
+}
+
+priv fn member(v: std.json.Value, key: str) -> std.json.Value {
+    match v {
+        std.json.Value.Object { keys, values } => loop (i: u64 = 0) {
+            if i >= keys.len() {
+                break std.json.Value.Null
+            }
+            if keys[i] == key {
+                break values[i].clone()
+            }
+            continue(i + 1)
+        },
+        _ => std.json.Value.Null,
+    }
+}
+
+pub enum Form {
+    Empty
+    Type { name: str }
+    Enum { values: Vec<str>, values_json: std.json.Value }
+    Elements { item: Node }
+    Properties {
+        keyword: str
+        required: Vec<(str, Node)>
+        optional: Vec<(str, Node)>
+        additional: bool
+        all_props: Vec<str>
+    }
+    Discriminator { tag: str, mapping: Map<str, Node> }
+    Values { value: Node }
+    Ref { name: str }
+    Union { branches: Vec<Node> }
+    Metadata { node: Node }
+}
+
+pub struct Result {
+    pub valid: bool
+    pub errors: Vec<bajv.types.ErrorObject>
+    pub data: std.json.Value
+}
+
+pub struct ParseResult {
+    pub ok: bool
+    pub value: std.json.Value
+}
+
+priv const MAX_DEPTH: u64 = 64
+
+pub const META_SCHEMA_JSON: str = r#"{"definitions":{"schema":{"metadata":{"union":[{"optionalProperties":{"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true}}},{"properties":{"ref":{"type":"string"}},"optionalProperties":{"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true}}},{"properties":{"type":{"enum":["boolean","timestamp","string","float32","float64","int8","uint8","int16","uint16","int32","uint32"]}},"optionalProperties":{"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true}}},{"properties":{"enum":{"elements":{"type":"string"}}},"optionalProperties":{"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true}}},{"properties":{"elements":{"ref":"schema"}},"optionalProperties":{"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true}}},{"properties":{"properties":{"values":{"ref":"schema"}}},"optionalProperties":{"optionalProperties":{"values":{"ref":"schema"}},"additionalProperties":{"type":"boolean"},"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true}}},{"properties":{"optionalProperties":{"values":{"ref":"schema"}}},"optionalProperties":{"additionalProperties":{"type":"boolean"},"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true}}},{"properties":{"discriminator":{"type":"string"},"mapping":{"values":{"metadata":{"union":[{"properties":{"properties":{"values":{"ref":"schema"}}},"optionalProperties":{"optionalProperties":{"values":{"ref":"schema"}},"additionalProperties":{"type":"boolean"},"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true}}},{"properties":{"optionalProperties":{"values":{"ref":"schema"}}},"optionalProperties":{"additionalProperties":{"type":"boolean"},"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true}}}]}}}},"optionalProperties":{"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true}}},{"properties":{"values":{"ref":"schema"}},"optionalProperties":{"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true}}}]}}},"metadata":{"union":[{"optionalProperties":{"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true},"definitions":{"values":{"ref":"schema"}}}},{"properties":{"ref":{"type":"string"}},"optionalProperties":{"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true},"definitions":{"values":{"ref":"schema"}}}},{"properties":{"type":{"enum":["boolean","timestamp","string","float32","float64","int8","uint8","int16","uint16","int32","uint32"]}},"optionalProperties":{"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true},"definitions":{"values":{"ref":"schema"}}}},{"properties":{"enum":{"elements":{"type":"string"}}},"optionalProperties":{"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true},"definitions":{"values":{"ref":"schema"}}}},{"properties":{"elements":{"ref":"schema"}},"optionalProperties":{"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true},"definitions":{"values":{"ref":"schema"}}}},{"properties":{"properties":{"values":{"ref":"schema"}}},"optionalProperties":{"optionalProperties":{"values":{"ref":"schema"}},"additionalProperties":{"type":"boolean"},"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true},"definitions":{"values":{"ref":"schema"}}}},{"properties":{"optionalProperties":{"values":{"ref":"schema"}}},"optionalProperties":{"additionalProperties":{"type":"boolean"},"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true},"definitions":{"values":{"ref":"schema"}}}},{"properties":{"discriminator":{"type":"string"},"mapping":{"values":{"metadata":{"union":[{"properties":{"properties":{"values":{"ref":"schema"}}},"optionalProperties":{"optionalProperties":{"values":{"ref":"schema"}},"additionalProperties":{"type":"boolean"},"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true}}},{"properties":{"optionalProperties":{"values":{"ref":"schema"}}},"optionalProperties":{"additionalProperties":{"type":"boolean"},"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true}}}]}}}},"optionalProperties":{"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true},"definitions":{"values":{"ref":"schema"}}}},{"properties":{"values":{"ref":"schema"}},"optionalProperties":{"nullable":{"type":"boolean"},"metadata":{"optionalProperties":{"union":{"elements":{"ref":"schema"}}},"additionalProperties":true},"definitions":{"values":{"ref":"schema"}}}}]}}"#
+
+priv fn meta_schema() -> std.json.Value {
+    std.json.Value.parse(META_SCHEMA_JSON) ?? std.json.Value.Null
+}
+
+pub fn validate_meta(schema: std.json.Value, options: bajv.types.Options) -> Result fails { bajv.types.CompileError } {
+    let meta_opts = bajv.types.Options {
+        jtd: true,
+        validate_schema: false,
+        all_errors: false,
+        messages: true,
+        verbose: false,
+        ..options.clone()
+    }
+    let meta_plan = compile(meta_schema(), meta_opts)?
+    run(meta_plan, schema, meta_opts)
+}
+
+// AJV jtdForms dispatch order (ajv/lib/compile/jtd/types.ts).
+pub fn compile(
+schema: std.json.Value,
+options: bajv.types.Options
+) -> Plan fails { bajv.types.CompileError } {
+    if !schema.is_object() {
+        fail bajv.types.CompileError.InvalidSchema { message: "schema must be object" }
+    }
+    if options.validate_schema {
+        let mv = validate_meta(schema, options)?
+        if !mv.valid {
+            let msg = bajv.types.errors_text(mv.errors, ", ", "data")
+            fail bajv.types.CompileError.InvalidSchema { message: "schema is invalid: ${msg}" }
+        }
+    }
+    let defs = schema.get_view("definitions") ?? std.json.Value.Null
+    if !defs.is_object() {
+        defs = std.json.Value.parse("{}") ?? std.json.Value.Null
+    }
+    let root = compile_node(schema, "", defs, options, "", 0)?
+    let definitions = Map.new<str, Node>()
+    match defs {
+        std.json.Value.Object { keys, values } => loop (i: u64 = 0) {
+            if i >= keys.len() {
+                break
+            }
+            let name = keys[i].clone()
+            if name == "__proto__" {
+                continue(i + 1)
+            }
+            let path = bajv.resolve.join_fragment("/definitions", name)
+            let node = compile_node(values[i].clone(), path, defs, options, "", 0)?
+            definitions.insert(name, node)
+            continue(i + 1)
+        },
+        _ => (),
+    }
+    let plan = Plan { root, definitions }
+    check_refs(plan.root, plan.definitions)?
+    let keys = plan.definitions.keys_view()
+    loop (i: u64 = 0) {
+        if i >= keys.len() {
+            break
+        }
+        let sub = plan.definitions.lookup(keys[i].clone()) ?? empty_node("")
+        check_refs(sub, plan.definitions)?
+        continue(i + 1)
+    }
+    plan
+}
+
+priv fn empty_node(move path: str) -> Node {
+    Node { form: Form.Empty, nullable: false, path, discriminator_tag: "" }
+}
+
+priv fn check_refs(
+node: Node,
+defs: Map<str, Node>
+) fails { bajv.types.CompileError } {
+    match node.form {
+        Form.Ref { name } => {
+            if !defs.contains(name.clone()) {
+                fail bajv.types.CompileError.MissingRef { target: "No definition ${name}" }
+            }
+        },
+        Form.Elements { item } => check_refs(item, defs)?,
+        Form.Values { value } => check_refs(value, defs)?,
+        Form.Metadata { node: inner } => check_refs(inner, defs)?,
+        Form.Properties { required, optional, .. } => {
+            loop (i: u64 = 0) {
+                if i >= required.len() {
+                    break
+                }
+                check_refs(required[i].1.clone(), defs)?
+                continue(i + 1)
+            }
+            loop (i: u64 = 0) {
+                if i >= optional.len() {
+                    break
+                }
+                check_refs(optional[i].1.clone(), defs)?
+                continue(i + 1)
+            }
+        },
+        Form.Discriminator { mapping, .. } => {
+            for key in mapping.keys_view() {
+                let sub = mapping.lookup(key.clone()) ?? empty_node("")
+                check_refs(sub, defs)?
+                continue()
+            }
+        },
+        Form.Union { branches } => {
+            for b in branches {
+                check_refs(b, defs)?
+                continue()
+            }
+        },
+        _ => (),
+    }
+}
+
+priv fn compile_node(
+schema: std.json.Value,
+path: str,
+defs: std.json.Value,
+options: bajv.types.Options,
+disc_tag: str,
+depth: u64
+) -> Node fails { bajv.types.CompileError } {
+    if depth > MAX_DEPTH {
+        fail bajv.types.CompileError.InvalidSchema { message: "JTD: schema nesting too deep" }
+    }
+    if !schema.is_object() {
+        fail bajv.types.CompileError.InvalidSchema { message: "schema must be object" }
+    }
+    let nullable = match schema.get_view("nullable") {
+        .Some(v) => match v.as_bool() { .Some(b) => b, .None => fail bajv.types.CompileError.InvalidSchema { message: "nullable must be boolean" } },
+        .None => false,
+    }
+    if !disc_tag.is_empty() && nullable {
+        fail bajv.types.CompileError.InvalidSchema { message: "JTD: nullable inside discriminator mapping" }
+    }
+    let node = Node {
+        form: Form.Empty,
+        nullable,
+        path: path.clone(),
+        discriminator_tag: disc_tag.clone(),
+        schema_json: schema.clone(),
+    }
+    for form_key in ["elements", "values", "discriminator", "properties", "optionalProperties", "enum", "type", "ref", "metadata"] {
+        if schema.get_view(form_key).is_some() {
+            node.form = compile_form(form_key, schema, path, defs, options, disc_tag, depth)?
+            node.keyword_json = member(schema, form_key)
+            break
+        }
+        continue()
+    }
+    if node.form is Form.Empty && schema.get_view("union").is_some() {
+        node.form = Form.Union { branches: compile_union(schema, path, defs, options, depth)? }
+        node.keyword_json = member(node.schema_json, "union")
+    }
+    node
+}
+
+priv fn compile_union(
+schema: std.json.Value,
+path: str,
+defs: std.json.Value,
+options: bajv.types.Options,
+depth: u64
+) -> Vec<Node> fails { bajv.types.CompileError } {
+    let branches: Vec<Node> = []
+    match schema.get_view("union") {
+        .Some(std.json.Value.List { items }) => for i in 0..items.len() {
+            let bp = "${path}/union/${i}"
+            branches.push(compile_node(items[i].clone(), bp, defs, options, "", depth + 1)?)
+            continue()
+        },
+        _ => fail bajv.types.CompileError.InvalidSchema { message: "union must be array" },
+    }
+    branches
+}
+
+priv fn empty_schema(s: std.json.Value) -> bool {
+    match s {
+        std.json.Value.Object { keys, .. } => keys.len() == 0,
+        _ => s.is_bool() && s.as_bool() == .Some(true),
+    }
+}
+
+priv fn compile_form(
+keyword: str,
+schema: std.json.Value,
+path: str,
+defs: std.json.Value,
+options: bajv.types.Options,
+disc_tag: str,
+depth: u64
+) -> Form fails { bajv.types.CompileError } {
+    if keyword == "type" {
+        let name = match schema.get_view("type") {
+            .Some(v) => match v.as_str() { .Some(s) => s.clone(), .None => fail bajv.types.CompileError.InvalidSchema { message: "type must be string" } },
+            .None => "",
+        }
+        if !known_type(name) {
+            fail bajv.types.CompileError.InvalidSchema { message: "unknown JTD type: ${name}" }
+        }
+        return Form.Type { name }
+    }
+    if keyword == "enum" {
+        let values: Vec<str> = []
+        match schema.get_view("enum") {
+            .Some(std.json.Value.List { items }) => loop (i: u64 = 0) {
+                if i >= items.len() {
+                    break
+                }
+                match items[i].as_str() {
+                    .Some(s) => values.push(s.clone()),
+                    .None => fail bajv.types.CompileError.InvalidSchema { message: "enum items must be string" },
+                }
+                continue(i + 1)
+            },
+            _ => fail bajv.types.CompileError.InvalidSchema { message: "enum must be array" },
+        }
+        if values.is_empty() {
+            fail bajv.types.CompileError.InvalidSchema { message: "enum must have non-empty array" }
+        }
+        loop (i: u64 = 0) {
+            if i >= values.len() {
+                break
+            }
+            loop (j: u64 = 0) {
+                if j >= i {
+                    break
+                }
+                if values[j] == values[i] {
+                    fail bajv.types.CompileError.InvalidSchema { message: "enum items must be unique" }
+                }
+                continue(j + 1)
+            }
+            continue(i + 1)
+        }
+        let vjson = std.json.Value.parse(std.json.encode(values)) ?? std.json.Value.Null
+        return Form.Enum { values, values_json: vjson }
+    }
+    if keyword == "ref" {
+        let name = match schema.get_view("ref") {
+            .Some(v) => match v.as_str() { .Some(s) => s.clone(), .None => fail bajv.types.CompileError.InvalidSchema { message: "ref must be string" } },
+            .None => "",
+        }
+        return Form.Ref { name }
+    }
+    if keyword == "elements" {
+        let child = schema.get_view("elements") ?? std.json.Value.Null
+        let cp = bajv.resolve.join_fragment(path, "elements")
+        return Form.Elements {
+            item: compile_node(child, cp, defs, options, "", depth + 1)?,
+        }
+    }
+    if keyword == "values" {
+        let child = schema.get_view("values") ?? std.json.Value.Null
+        let cp = bajv.resolve.join_fragment(path, "values")
+        return Form.Values {
+            value: compile_node(child, cp, defs, options, "", depth + 1)?,
+        }
+    }
+    if keyword == "metadata" {
+        let child = schema.get_view("metadata") ?? std.json.Value.Null
+        let cp = bajv.resolve.join_fragment(path, "metadata")
+        return Form.Metadata {
+            node: compile_node(child, cp, defs, options, "", depth + 1)?,
+        }
+    }
+    if keyword == "discriminator" {
+        let tag = match schema.get_view("discriminator") {
+            .Some(v) => match v.as_str() { .Some(s) => s.clone(), .None => fail bajv.types.CompileError.InvalidSchema { message: "discriminator must be string" } },
+            .None => "",
+        }
+        let mapping = Map.new<str, Node>()
+        match schema.get_view("mapping") {
+            .Some(std.json.Value.Object { keys, values }) => loop (i: u64 = 0) {
+                if i >= keys.len() {
+                    break
+                }
+                let mp = bajv.resolve.join_fragment(bajv.resolve.join_fragment(path, "mapping"), keys[i].clone())
+                let sub = compile_node(values[i].clone(), mp, defs, options, tag, depth + 1)?
+                mapping.insert(keys[i].clone(), sub)
+                continue(i + 1)
+            },
+            _ => fail bajv.types.CompileError.InvalidSchema { message: "mapping must be object" },
+        }
+        return Form.Discriminator { tag, mapping }
+    }
+    let props_keyword = if schema.get_view("properties").is_some() {
+        "properties"
+    } else {
+        "optionalProperties"
+    }
+    let additional = match schema.get_view("additionalProperties") {
+        .Some(v) => match v.as_bool() { .Some(b) => b, .None => fail bajv.types.CompileError.InvalidSchema { message: "additionalProperties must be boolean" } },
+        .None => false,
+    }
+    let required: Vec<(str, Node)> = []
+    let optional: Vec<(str, Node)> = []
+    let all_props: Vec<str> = []
+    let bases = [("properties", true), ("optionalProperties", false)]
+    for (base, is_required) in bases {
+        match schema.get_view(base) {
+            .Some(std.json.Value.Object { keys, values }) => loop (i: u64 = 0) {
+                if i >= keys.len() {
+                    break
+                }
+                let p = keys[i].clone()
+                if p == "__proto__" || p == disc_tag {
+                    continue(i + 1)
+                }
+                if !all_props.contains(p.clone()) {
+                    all_props.push(p.clone())
+                }
+                if !empty_schema(values[i].clone()) {
+                    let cp = bajv.resolve.join_fragment(bajv.resolve.join_fragment(path, base), p)
+                    let child = compile_node(values[i].clone(), cp, defs, options, "", depth + 1)?
+                    if is_required {
+                        required.push((p, child))
+                    } else {
+                        optional.push((p, child))
+                    }
+                }
+                continue(i + 1)
+            },
+            .Some(_) => fail bajv.types.CompileError.InvalidSchema { message: "${base} must be object" },
+            .None => (),
+        }
+        continue()
+    }
+    if required.is_empty() && optional.is_empty() && additional {
+        return Form.Empty
+    }
+    Form.Properties { keyword: props_keyword, required, optional, additional, all_props }
+}
+
+priv fn known_type(name: str) -> bool {
+    name == "boolean" || name == "string" || name == "timestamp"
+    || name == "float32" || name == "float64"
+    || name == "int8" || name == "uint8" || name == "int16" || name == "uint16"
+    || name == "int32" || name == "uint32"
+}
+
+// Validation interpreter: frame owns all error state, threaded by move.
+
+pub struct Frame {
+    pub plan: Plan
+    pub options: bajv.types.Options
+    pub errors: Vec<bajv.types.ErrorObject>
+    pub instance_path: str = ""
+    pub all_errors: bool = false
+    pub stop: bool = false
+    pub depth: u64 = 0
+    pub data: std.json.Value = std.json.Value.Null
+}
+
+pub fn run(plan: Plan, data: std.json.Value, options: bajv.types.Options) -> Result {
+    let frame = Frame {
+        plan: plan.clone(),
+        options: options.clone(),
+        errors: [],
+        instance_path: "",
+        all_errors: options.all_errors,
+        data: data.clone(),
+    }
+    let root = plan.root.clone()
+    let result = validate(move frame, root, data)
+    Result { valid: result.errors.is_empty(), errors: result.errors, data: data.clone() }
+}
+
+priv fn descend(
+move frame: Frame,
+child: Node,
+move instance_path: str,
+data: std.json.Value
+) -> Frame {
+    let sub = Frame {
+        plan: frame.plan.clone(),
+        options: frame.options.clone(),
+        errors: [],
+        instance_path,
+        all_errors: frame.all_errors,
+        stop: false,
+        depth: frame.depth + 1,
+        data: data.clone(),
+    }
+    let done = validate(move sub, child, data)
+    let out_frame = frame
+    for e in done.errors {
+        out_frame.errors.push(e.clone())
+        continue()
+    }
+    if done.stop {
+        out_frame.stop = true
+    }
+    out_frame
+}
+
+priv fn emit_at(
+move frame: Frame,
+move instance_path: str,
+move keyword: str,
+move schema_path: str,
+move params: std.json.Value,
+move message: str,
+node: Node
+) -> Frame {
+    let msg: Option<str> = if frame.options.messages {
+        .Some(message)
+    } else {
+        .None
+    }
+    let vs: Option<std.json.Value> = if frame.options.verbose { .Some(node.keyword_json.clone()) } else { .None }
+    let vp: Option<std.json.Value> = if frame.options.verbose { .Some(node.schema_json.clone()) } else { .None }
+    let vd: Option<std.json.Value> = if frame.options.verbose { .Some(frame.data.clone()) } else { .None }
+    let e = bajv.types.ErrorObject.new(
+    move instance_path,
+    move schema_path,
+    move keyword,
+    move params,
+    msg,
+    vs,
+    vp,
+    vd,
+    )
+    frame.errors.push(e)
+    if !frame.all_errors {
+        frame.stop = true
+    }
+    frame
+}
+
+priv fn emit(
+move frame: Frame,
+move keyword: str,
+move schema_path: str,
+move params: std.json.Value,
+move message: str,
+node: Node
+) -> Frame {
+    let ip = frame.instance_path.clone()
+    emit_at(move frame, ip, move keyword, move schema_path, move params, move message, node)
+}
+
+priv fn type_fail(move frame: Frame, node: Node, keyword: str, expected: str) -> Frame {
+    let p = std.json.object()
+    p.push("type", std.json.Value.Str { value: expected.clone() })
+    p.push("nullable", std.json.Value.Bool { value: node.nullable })
+    let suffix = if node.nullable { " or null" } else { "" }
+    emit(move frame, keyword.clone(), "${node.path}/${keyword}", p.finish(), "must be ${expected}${suffix}", node)
+}
+
+priv fn validate(move frame: Frame, node: Node, data: std.json.Value) -> Frame {
+    if frame.depth > MAX_DEPTH {
+        return frame
+    }
+    let is_null = node.nullable && data.is_null()
+    match node.form {
+        Form.Empty => (),
+        Form.Type { name } => {
+            if !is_null && !type_matches(name, data, frame.options) {
+                frame = type_fail(move frame, node, "type", name.clone())
+            }
+        },
+        Form.Enum { values, values_json } => {
+            let ok = if is_null {
+                true
+            } else {
+                match data.as_str() {
+                    .Some(s) => values.contains(s.clone()),
+                    .None => false,
+                }
+            }
+            if !ok {
+                let p = std.json.object()
+                p.push("allowedValues", values_json)
+                frame = emit(
+                move frame,
+                "enum",
+                "${node.path}/enum",
+                p.finish(),
+                "must be equal to one of the allowed values",
+                node.clone(),
+                )
+            }
+        },
+        Form.Elements { item } => {
+            if is_null {
+                ()
+            } else {
+                match data {
+                    std.json.Value.List { items } => {
+                        frame = loop (i: u64 = 0, cur: Frame = move frame) {
+                            if i >= items.len() || cur.stop {
+                                break cur
+                            }
+                            let ip = bajv.resolve.join_pointer(cur.instance_path.clone(), std.text.show(i))
+                            cur = descend(move cur, item, ip, items[i].clone())
+                            continue(i + 1, move cur)
+                        }
+                    },
+                    _ => frame = type_fail(move frame, node, "elements", "array"),
+                }
+            }
+        },
+        Form.Values { value } => {
+            if is_null {
+                ()
+            } else {
+                match data {
+                    std.json.Value.Object { keys, values } => {
+                        frame = loop (i: u64 = 0, cur: Frame = move frame) {
+                            if i >= keys.len() || cur.stop {
+                                break cur
+                            }
+                            let ip = bajv.resolve.join_pointer(cur.instance_path.clone(), keys[i].clone())
+                            cur = descend(move cur, value, ip, values[i].clone())
+                            continue(i + 1, move cur)
+                        }
+                    },
+                    _ => frame = type_fail(move frame, node, "values", "object"),
+                }
+            }
+        },
+        Form.Properties { keyword, required, optional, additional, all_props } => {
+            if is_null {
+                ()
+            } else {
+                match data.clone() {
+                    std.json.Value.Object { .. } => {
+                        frame = validate_props(
+                        move frame,
+                        node,
+                        keyword,
+                        required,
+                        optional,
+                        additional,
+                        all_props,
+                        data.clone(),
+                        )
+                    },
+                    _ => frame = type_fail(move frame, node, keyword, "object"),
+                }
+            }
+        },
+        Form.Discriminator { tag, mapping } => {
+            if is_null {
+                ()
+            } else {
+                match data.clone() {
+                    std.json.Value.Object { .. } => {
+                        frame = validate_discriminator(move frame, node, tag, mapping, data.clone())
+                    },
+                    _ => frame = type_fail(move frame, node, "discriminator", "object"),
+                }
+            }
+        },
+        Form.Ref { name } => {
+            if !is_null {
+                let target = frame.plan.definitions.lookup(name.clone()) ?? empty_node("")
+                let ip = frame.instance_path.clone()
+                frame = descend(move frame, target, ip, data.clone())
+            }
+        },
+        Form.Union { branches } => {
+            let saved = frame.errors.len()
+            let (done_frame, ok) = loop (i: u64 = 0, cur: Frame = move frame, matched: bool = false) {
+                if i >= branches.len() || matched {
+                    break (cur, matched)
+                }
+                let sub = Frame {
+                    plan: cur.plan.clone(),
+                    options: cur.options.clone(),
+                    errors: [],
+                    instance_path: cur.instance_path.clone(),
+                    all_errors: cur.all_errors,
+                    stop: false,
+                    depth: cur.depth + 1,
+                    data: data.clone(),
+                }
+                let branch = validate(move sub, branches[i].clone(), data)
+                let branch_ok = branch.errors.is_empty()
+                for e in branch.errors {
+                    cur.errors.push(e.clone())
+                    continue()
+                }
+                continue(i + 1, move cur, branch_ok)
+            }
+            frame = done_frame
+            if ok {
+                frame.errors = frame.errors.slice(0, saved)
+                frame.stop = false
+            } else {
+                frame = emit(move frame, "union", "${node.path}/union", bajv.types.empty_params(), "must match a schema in union", node.clone())
+            }
+        },
+        Form.Metadata { node: inner } => {
+            let ip = frame.instance_path.clone()
+            frame = descend(move frame, inner, ip, data.clone())
+        },
+    }
+    frame
+}
+
+priv fn validate_props(
+move frame: Frame,
+node: Node,
+keyword: str,
+required: Vec<(str, Node)>,
+optional: Vec<(str, Node)>,
+additional: bool,
+all_props: Vec<str>,
+data: std.json.Value
+) -> Frame {
+    let after_req = loop (i: u64 = 0, cur: Frame = move frame) {
+        if i >= required.len() || cur.stop {
+            break cur
+        }
+        let (p, child) = required[i].clone()
+        let cur = match data.get_view(p.clone()) {
+            .Some(v) => {
+                let ip = bajv.resolve.join_pointer(cur.instance_path, p)
+                descend(move cur, child, ip, v.clone())
+            },
+            .None => {
+                let params = std.json.object()
+                params.push("error", std.json.Value.Str { value: "missing" })
+                params.push("missingProperty", std.json.Value.Str { value: p.clone() })
+                let sp = bajv.resolve.join_pointer(bajv.resolve.join_pointer(node.path, keyword), p)
+                emit(move cur, keyword.clone(), sp, params.finish(), "must have property '${p}'", node)
+            },
+        }
+        continue(i + 1, move cur)
+    }
+    let after_opt = loop (i: u64 = 0, cur: Frame = move after_req) {
+        if i >= optional.len() || cur.stop {
+            break cur
+        }
+        let (p, child) = optional[i].clone()
+        let cur = match data.get_view(p.clone()) {
+            .Some(v) => {
+                let ip = bajv.resolve.join_pointer(cur.instance_path, p)
+                descend(move cur, child, ip, v.clone())
+            },
+            .None => cur,
+        }
+        continue(i + 1, move cur)
+    }
+    if !additional {
+        match data {
+            std.json.Value.Object { keys, .. } => loop (i: u64 = 0, cur: Frame = move after_opt) {
+                if i >= keys.len() || cur.stop {
+                    break cur
+                }
+                let p = keys[i].clone()
+                let cur = if !all_props.contains(p.clone()) && p != node.discriminator_tag {
+                    let params = std.json.object()
+                    params.push("error", std.json.Value.Str { value: "additional" })
+                    params.push("additionalProperty", std.json.Value.Str { value: p.clone() })
+                    let ip = bajv.resolve.join_pointer(cur.instance_path, p)
+                    emit_at(
+                    move cur,
+                    ip,
+                    keyword.clone(),
+                    node.path.clone(),
+                    params.finish(),
+                    "must NOT have additional properties",
+                    node,
+                    )
+                } else {
+                    cur
+                }
+                continue(i + 1, move cur)
+            },
+            _ => after_opt,
+        }
+    } else {
+        after_opt
+    }
+}
+
+priv fn validate_discriminator(
+move frame: Frame,
+node: Node,
+tag: str,
+mapping: Map<str, Node>,
+data: std.json.Value
+) -> Frame {
+    match data.get_view(tag.clone()) {
+        .None => {
+            let params = std.json.object()
+            params.push("error", std.json.Value.Str { value: "tag" })
+            params.push("tag", std.json.Value.Str { value: tag.clone() })
+            emit(move frame, "discriminator", "${node.path}/discriminator", params.finish(), "tag \"${tag}\" must be string", node)
+        },
+        .Some(v) => {
+            let tag_ip = bajv.resolve.join_pointer(frame.instance_path, tag)
+            match v.as_str() {
+                .None => {
+                    let params = std.json.object()
+                    params.push("error", std.json.Value.Str { value: "tag" })
+                    params.push("tag", std.json.Value.Str { value: tag.clone() })
+                    params.push("tagValue", v.clone())
+                    emit_at(
+                    move frame,
+                    tag_ip,
+                    "discriminator",
+                    "${node.path}/discriminator",
+                    params.finish(),
+                    "tag \"${tag}\" must be string",
+                    node,
+                    )
+                },
+                .Some(tag_name) => match mapping.lookup(tag_name.clone()) {
+                    .None => {
+                        let params = std.json.object()
+                        params.push("error", std.json.Value.Str { value: "mapping" })
+                        params.push("tag", std.json.Value.Str { value: tag.clone() })
+                        params.push("tagValue", std.json.Value.Str { value: tag_name.clone() })
+                        emit_at(
+                        move frame,
+                        tag_ip,
+                        "discriminator",
+                        "${node.path}/mapping",
+                        params.finish(),
+                        "value of tag \"${tag}\" must be in mapping",
+                        node,
+                        )
+                    },
+                    .Some(sub_node) => {
+                        let ip = frame.instance_path.clone()
+                        descend(move frame, sub_node, ip, data)
+                    },
+                },
+            }
+        },
+    }
+}
+
+priv fn type_matches(name: str, data: std.json.Value, options: bajv.types.Options) -> bool {
+    if name == "boolean" {
+        return data.is_bool()
+    }
+    if name == "string" {
+        return data.is_str()
+    }
+    if name == "timestamp" {
+        if options.timestamp == "date" {
+            return false
+        }
+        return match data.as_str() {
+            .Some(s) => valid_timestamp(s, options.allow_date),
+            .None => false,
+        }
+    }
+    if name == "float32" || name == "float64" {
+        return data.as_f64().is_some()
+    }
+    match data.as_f64() {
+        .None => false,
+        .Some(x) => {
+            let finite = x == x && x < 1.0 / 0.0 && x > -1.0 / 0.0
+            if !finite || x % 1.0 != 0.0 {
+                return false
+            }
+            if name == "int8" {
+                return x >= -128.0 && x <= 127.0
+            }
+            if name == "uint8" {
+                return x >= 0.0 && x <= 255.0
+            }
+            if name == "int16" {
+                return x >= -32768.0 && x <= 32767.0
+            }
+            if name == "uint16" {
+                return x >= 0.0 && x <= 65535.0
+            }
+            if name == "int32" {
+                return !options.int32range || (x >= -2147483648.0 && x <= 2147483647.0)
+            }
+            if name == "uint32" {
+                return x >= 0.0 && (!options.int32range || x <= 4294967295.0)
+            }
+            false
+        },
+    }
+}
+
+// AJV validTimestamp (ajv/lib/runtime/timestamp.ts), RFC 3339 date-time.
+priv fn valid_timestamp(s: str, allow_date: bool) -> bool {
+    let bytes = std.bytes.of_str(s)
+    let sep = find_separator(bytes, 0)
+    match sep {
+        .Some(i) => {
+            if find_separator(bytes, i + 1).is_some() {
+                return false
+            }
+            valid_date(s[0..i]) && valid_time(s[i + 1..s.len()])
+        },
+        .None => allow_date && valid_date(s),
+    }
+}
+
+priv fn find_separator(bytes: [u8], start: u64) -> Option<u64> {
+    loop (i: u64 = start) {
+        if i >= bytes.len() {
+            break .None
+        }
+        let b = bytes[i]
+        if b == 116 || b == 84 || b == 32 || b == 9 || b == 10 || b == 13 || b == 12 || b == 11 {
+            break .Some(i)
+        }
+        continue(i + 1)
+    }
+}
+
+priv fn is_digits(s: str) -> bool {
+    let bytes = std.bytes.of_str(s)
+    loop (i: u64 = 0) {
+        if i >= bytes.len() {
+            break true
+        }
+        if bytes[i] < 48 || bytes[i] > 57 {
+            break false
+        }
+        continue(i + 1)
+    }
+}
+
+priv fn parse_u64_opt(s: str) -> Option<u64> {
+    if !is_digits(s) {
+        return .None
+    }
+    try {
+        .Some(std.num.parse_u64(s)?)
+    } catch {
+        std.Overflow { .. } => .None,
+        std.Malformed { .. } => .None,
+    }
+}
+
+priv fn parse_i64_opt(s: str) -> Option<i64> {
+    if s.is_empty() {
+        return .None
+    }
+    let bytes = std.bytes.of_str(s)
+    let start = if bytes[0] == 45 { 1 } else { 0 }
+    if !is_digits(s[start..s.len()]) {
+        return .None
+    }
+    try {
+        .Some(std.num.parse_i64(s)?)
+    } catch {
+        std.Overflow { .. } => .None,
+        std.Malformed { .. } => .None,
+    }
+}
+
+priv fn valid_date(s: str) -> bool {
+    if s.len() != 10 {
+        return false
+    }
+    let bytes = std.bytes.of_str(s)
+    if bytes[4] != 45 || bytes[7] != 45 {
+        return false
+    }
+    let y = match parse_u64_opt(s[0..4]) { .Some(n) => n, .None => return false }
+    let m = match parse_u64_opt(s[5..7]) { .Some(n) => n, .None => return false }
+    let d = match parse_u64_opt(s[8..10]) { .Some(n) => n, .None => return false }
+    if m < 1 || m > 12 || d < 1 {
+        return false
+    }
+    let days = [0u64, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    let limit = days[m]
+    if m == 2 {
+        let leap = if y % 100 == 0 { y % 400 == 0 } else { y % 4 == 0 }
+        if leap {
+            limit = 29
+        }
+    }
+    d <= limit
+}
+
+priv fn valid_time(s: str) -> bool {
+    if s.len() < 9 {
+        return false
+    }
+    let bytes = std.bytes.of_str(s)
+    if bytes[2] != 58 || bytes[5] != 58 || !is_digits(s[0..2]) || !is_digits(s[3..5]) || !is_digits(s[6..8]) {
+        return false
+    }
+    let hr = match parse_i64_opt(s[0..2]) { .Some(n) => n, .None => return false }
+    let min = match parse_i64_opt(s[3..5]) { .Some(n) => n, .None => return false }
+    let sec = match parse_i64_opt(s[6..8]) { .Some(n) => n, .None => return false }
+    let rest = s[8..s.len()].clone()
+    if rest.starts_with(".") {
+        let (fpos, fok) = loop (i: u64 = 1) {
+            if i >= rest.len() {
+                break (i, true)
+            }
+            let b = rest.byte(i)
+            if b < 48 || b > 57 {
+                break (i, true)
+            }
+            continue(i + 1)
+        }
+        if fpos == 1 || !fok {
+            return false
+        }
+        rest = rest[fpos..rest.len()].clone()
+    }
+    let tz_h: i64 = 0
+    let tz_m: i64 = 0
+    if rest == "z" || rest == "Z" {
+        ()
+    } else {
+        let rbytes = std.bytes.of_str(rest)
+        if rbytes.len() < 3 || (rbytes[0] != 43 && rbytes[0] != 45) {
+            return false
+        }
+        let sign = if rbytes[0] == 45 { -1 } else { 1 }
+        let htext = rest[1..3].clone()
+        if !is_digits(htext) {
+            return false
+        }
+        let hval = match parse_i64_opt(htext) { .Some(n) => n, .None => return false }
+        tz_h = sign * hval
+        let tail = rest[3..rest.len()].clone()
+        if !tail.is_empty() {
+            let tbytes = std.bytes.of_str(tail)
+            let start = if tbytes[0] == 58 { 1 } else { 0 }
+            let mtext = tail[start..tail.len()].clone()
+            if mtext.len() != 2 || !is_digits(mtext) {
+                return false
+            }
+            tz_m = match parse_i64_opt(mtext) { .Some(n) => n, .None => return false }
+        }
+    }
+    (hr >= 0 && hr <= 23 && min >= 0 && min <= 59 && sec >= 0 && sec <= 59)
+    || (hr - tz_h == 23 && min - tz_m == 59 && sec == 60)
+}
+
+// Serializer (ajv/lib/compile/jtd/serialize.ts) over std.json.Value.
+
+pub fn serialize(
+plan: Plan,
+data: std.json.Value,
+options: bajv.types.Options
+) -> str {
+    let out = std.bytes.Bytes.new()
+    serialize_node(plan, plan.root, data, options, mut out, false, 0)
+    out.to_str() ?? ""
+}
+
+priv fn serialize_node(
+plan: Plan,
+node: Node,
+data: std.json.Value,
+options: bajv.types.Options,
+mut out: std.bytes.Bytes,
+body_only: bool,
+depth: u64
+) {
+    if depth > MAX_DEPTH || (node.nullable && data.is_null()) {
+        out.push_str(data.encode())
+        return
+    }
+    match node.form {
+        Form.Empty => out.push_str(data.encode()),
+        Form.Type { name } => {
+            if name == "boolean" {
+                out.push_str(if data.as_bool() == .Some(true) { "true" } else { "false" })
+            } else if name == "string" || name == "timestamp" {
+                out.push_str(data.encode())
+            } else {
+                serialize_number(data, options, mut out)
+            }
+        },
+        Form.Enum { .. } => out.push_str(data.encode()),
+        Form.Elements { item } => {
+            if !body_only {
+                out.push_byte('[')
+            }
+            match data {
+                std.json.Value.List { items } => loop (i: u64 = 0) {
+                    if i >= items.len() {
+                        break
+                    }
+                    if i > 0 || body_only {
+                        out.push_byte(',')
+                    }
+                    serialize_node(plan, item, items[i].clone(), options, mut out, false, depth + 1)
+                    continue(i + 1)
+                },
+                _ => (),
+            }
+            if !body_only {
+                out.push_byte(']')
+            }
+        },
+        Form.Values { value } => {
+            if !body_only {
+                out.push_byte('{')
+            }
+            match data {
+                std.json.Value.Object { keys, values } => loop (i: u64 = 0) {
+                    if i >= keys.len() {
+                        break
+                    }
+                    if i > 0 || body_only {
+                        out.push_byte(',')
+                    }
+                    let key = std.json.Value.Str { value: keys[i].clone() }
+                    out.push_str(key.encode())
+                    out.push_byte(':')
+                    serialize_node(plan, value, values[i].clone(), options, mut out, false, depth + 1)
+                    continue(i + 1)
+                },
+                _ => (),
+            }
+            if !body_only {
+                out.push_byte('}')
+            }
+        },
+        Form.Properties { required, optional, additional, all_props, .. } => {
+            if !body_only {
+                out.push_byte('{')
+            }
+            serialize_props(plan, required, optional, additional, all_props, data, options, mut out, depth + 1)
+            if !body_only {
+                out.push_byte('}')
+            }
+        },
+        Form.Discriminator { tag, mapping } => {
+            if !body_only {
+                out.push_byte('{')
+            }
+            match data.get_view(tag.clone()) {
+                .Some(v) => {
+                    let key = std.json.Value.Str { value: tag.clone() }
+                    out.push_str(key.encode())
+                    out.push_byte(':')
+                    out.push_str(v.encode())
+                    match v.as_str() {
+                        .Some(name) => match mapping.lookup(name.clone()) {
+                            .Some(sub) => {
+                                out.push_byte(',')
+                                serialize_node(plan, sub, data, options, mut out, true, depth + 1)
+                            },
+                            .None => (),
+                        },
+                        .None => (),
+                    }
+                },
+                .None => (),
+            }
+            if !body_only {
+                out.push_byte('}')
+            }
+        },
+        Form.Ref { name } => {
+            let target = plan.definitions.lookup(name.clone()) ?? empty_node("")
+            serialize_node(plan, target, data, options, mut out, body_only, depth + 1)
+        },
+        Form.Metadata { .. } | Form.Union { .. } => out.push_str(data.encode()),
+    }
+}
+
+priv fn serialize_props(
+plan: Plan,
+required: Vec<(str, Node)>,
+optional: Vec<(str, Node)>,
+additional: bool,
+all_props: Vec<str>,
+data: std.json.Value,
+options: bajv.types.Options,
+mut out: std.bytes.Bytes,
+depth: u64
+) {
+    let first = true
+    loop (i: u64 = 0) {
+        if i >= required.len() {
+            break
+        }
+        let (p, child) = required[i].clone()
+        if first {
+            first = false
+        } else {
+            out.push_byte(',')
+        }
+        let key = std.json.Value.Str { value: p.clone() }
+        out.push_str(key.encode())
+        out.push_byte(':')
+        let v = data.get_view(p.clone()) ?? std.json.Value.Null
+        serialize_node(plan, child, v, options, mut out, false, depth)
+        continue(i + 1)
+    }
+    loop (i: u64 = 0) {
+        if i >= optional.len() {
+            break
+        }
+        let (p, child) = optional[i].clone()
+        match data.get_view(p.clone()) {
+            .Some(v) => {
+                if first {
+                    first = false
+                } else {
+                    out.push_byte(',')
+                }
+                let key = std.json.Value.Str { value: p.clone() }
+                out.push_str(key.encode())
+                out.push_byte(':')
+                serialize_node(plan, child, v, options, mut out, false, depth)
+            },
+            .None => (),
+        }
+        continue(i + 1)
+    }
+    if additional {
+        match data {
+            std.json.Value.Object { keys, values } => loop (i: u64 = 0) {
+                if i >= keys.len() {
+                    break
+                }
+                let p = keys[i].clone()
+                if !all_props.contains(p.clone()) {
+                    if first {
+                        first = false
+                    } else {
+                        out.push_byte(',')
+                    }
+                    let key = std.json.Value.Str { value: p.clone() }
+                    out.push_str(key.encode())
+                    out.push_byte(':')
+                    serialize_node(plan, empty_node(""), values[i].clone(), options, mut out, false, depth)
+                }
+                continue(i + 1)
+            },
+            _ => (),
+        }
+    }
+}
+
+priv fn serialize_number(data: std.json.Value, options: bajv.types.Options, mut out: std.bytes.Bytes) {
+    match data.as_f64() {
+        .Some(x) => {
+            let special = x != x || x == 1.0 / 0.0 || x == -1.0 / 0.0
+            if special && options.special_numbers == "null" {
+                out.push_str("null")
+            } else {
+                out.push_str(bajv.mutate.js_num_str(x))
+            }
+        },
+        .None => out.push_str("null"),
+    }
+}
+
+// JTD parser: JSON text -> validated std.json.Value (parse error = ok: false).
+pub fn parse(plan: Plan, text: str, options: bajv.types.Options) -> ParseResult {
+    let value = try {
+        std.json.Value.parse(text)?
+    } catch {
+        std.json.Bad { .. } => return ParseResult { ok: false, value: std.json.Value.Null },
+    }
+    let result = run(plan, value, options)
+    if options.parse_date && has_timestamp(plan.root, plan.definitions, 0) {
+        return ParseResult { ok: false, value: std.json.Value.Null }
+    }
+    if !result.valid {
+        return ParseResult { ok: false, value: std.json.Value.Null }
+    }
+    ParseResult { ok: true, value }
+}
+
+priv fn has_timestamp(node: Node, defs: Map<str, Node>, depth: u64) -> bool {
+    if depth > MAX_DEPTH {
+        return false
+    }
+    match node.form {
+        Form.Type { name } => name == "timestamp",
+        Form.Elements { item } => has_timestamp(item, defs, depth + 1),
+        Form.Values { value } => has_timestamp(value, defs, depth + 1),
+        Form.Metadata { node: inner } => has_timestamp(inner, defs, depth + 1),
+        Form.Properties { required, optional, .. } => {
+            for i in 0..required.len() {
+                if has_timestamp(required[i].1.clone(), defs, depth + 1) {
+                    break true
+                }
+                continue()
+            } else {
+                for i in 0..optional.len() {
+                    if has_timestamp(optional[i].1.clone(), defs, depth + 1) {
+                        break true
+                    }
+                    continue()
+                } else {
+                    false
+                }
+            }
+        },
+        Form.Discriminator { mapping, .. } => {
+            for key in mapping.keys_view() {
+                let sub = mapping.lookup(key.clone()) ?? empty_node("")
+                if has_timestamp(sub, defs, depth + 1) {
+                    break true
+                }
+                continue()
+            } else {
+                false
+            }
+        },
+        Form.Ref { name } => match defs.lookup(name.clone()) {
+            .Some(sub) => has_timestamp(sub, defs, depth + 1),
+            .None => false,
+        },
+        Form.Union { branches } => {
+            for b in branches {
+                if has_timestamp(b, defs, depth + 1) {
+                    break true
+                }
+                continue()
+            } else {
+                false
+            }
+        },
+        _ => false,
+    }
+}

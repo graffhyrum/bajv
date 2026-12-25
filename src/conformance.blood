@@ -103,10 +103,28 @@ data: std.json.Value
 ) -> std.json.Value fails { bajv.types.CompileError } {
     let op = field_str(api, "op", "")
     let ajv = add_case_registries(move base, line)
+    if op == "serialize" {
+        let text = bajv.core.serialize_jtd(ajv, schema, data)?
+        let r = bajv.core.Outcome { valid: true, errors: [], data: data.clone() }
+        return replaced_field(outcome(id, r, options), "serialized", std.json.Value.Str { value: text })
+    }
+    if op == "parse" {
+        let input = field_str(api, "json", "")
+        let r = bajv.core.parse_jtd(ajv, schema, input)?
+        let o = std.json.object()
+        o.push("id", std.json.Value.Str { value: id.clone() })
+        o.push("parsed", r.value)
+        o.push("parseFailed", std.json.Value.Bool { value: !r.ok })
+        return o.finish()
+    }
     if op == "validate" {
-        let validator = bajv.core.compile(ajv, schema.clone())?
-        let ok = bajv.core.validate(mut validator, data)
-        let r = bajv.core.Outcome { valid: ok, errors: validator.errors, data: data.clone() }
+        let r = if options.jtd {
+            bajv.core.validate_jtd(ajv, schema, data)?
+        } else {
+            let validator = bajv.core.compile(ajv, schema.clone())?
+            let ok = bajv.core.validate(mut validator, data)
+            bajv.core.Outcome { valid: ok, errors: validator.errors, data: data.clone() }
+        }
         return with_errors_text(id, api, r, options, ajv)
     }
     if op == "validateSchema" {
@@ -266,6 +284,11 @@ priv fn run_line(line: str, mut out: std.bytes.Bytes) {
     let options = match parsed.get_view("options") {
         .Some(o) => bajv.types.options_from_json(o),
         .None => bajv.types.Options {},
+    }
+    if parsed.get_view("jtd") is .Some(v) {
+        if v.as_bool() == .Some(true) {
+            options.jtd = true
+        }
     }
     if parsed.get_view("dialect") is .Some(v) {
         if v.as_str() is .Some(s) {

@@ -683,3 +683,37 @@ test "compileAsync and error descriptors" {
     let val_err = bajv.types.validation_error_json(empty)
     assert val_err.get_view("name") is .Some(v) && v.as_str() == .Some("ValidationError")
 }
+
+test "jtd compile validate serialize parse" {
+    let ajv = bajv.core.new_ajv(bajv.types.Options { jtd: true })
+    let schema = std.json.Value.parse(r#"{"properties":{"name":{"type":"string"},"count":{"type":"uint8"}},"optionalProperties":{"ok":{"type":"boolean"}}}"#)?
+    let v = bajv.core.compile_jtd(ajv, schema)?
+    assert bajv.core.validate(mut v, std.json.Value.parse(r#"{"name":"a","count":2}"#)?)
+    let bad = bajv.core.validate_jtd(ajv, schema, std.json.Value.parse(r#"{"name":"a","count":300}"#)?)?
+    assert !bad.valid
+    assert bad.errors[0].instancePath == "/count"
+    let s = bajv.core.serialize_jtd(ajv, schema, std.json.Value.parse(r#"{"name":"hi","count":5,"extra":1}"#)?)?
+    assert s == r#"{"name":"hi","count":5}"#
+    let p = bajv.core.parse_jtd(ajv, schema, r#"{"name":"hi","count":5}"#)?
+    assert p.ok
+    let p_bad = bajv.core.parse_jtd(ajv, schema, r#"{"name":"hi","count":999}"#)?
+    assert !p_bad.ok
+    let meta_bad = bajv.core.validate_schema(ajv, std.json.Value.parse(r#"{"discriminator":"tag","mapping":{"a":{}},"nullable":true}"#)?)?
+    assert !meta_bad.valid
+}
+
+test "jtd discriminator and invalid meta schema" {
+    let ajv = bajv.core.new_ajv(bajv.types.Options { jtd: true })
+    let schema = std.json.Value.parse(r#"{"discriminator":"kind","mapping":{"num":{"properties":{"v":{"type":"int32"}}},"str":{"properties":{"v":{"type":"string"}}}}}"#)?
+    assert bajv.core.validate_jtd(ajv, schema, std.json.Value.parse(r#"{"kind":"num","v":42}"#)?)?.valid
+    assert !bajv.core.validate_jtd(ajv, schema, std.json.Value.parse(r#"{"kind":"num","v":"no"}"#)?)?.valid
+    let bad_schema = std.json.Value.parse(r#"{"discriminator":"tag","mapping":{"a":{}}}"#)?
+    let bad_compiled = try {
+        let _ = bajv.core.compile_jtd(ajv, bad_schema)?
+        false
+    } catch {
+        bajv.types.CompileError.InvalidSchema { .. } => true,
+        bajv.types.CompileError.Unsupported { .. } | bajv.types.CompileError.MissingRef { .. } => false,
+    }
+    assert bad_compiled
+}

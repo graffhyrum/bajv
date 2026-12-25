@@ -20,7 +20,8 @@ pub struct Outcome {
 pub struct Validator {
     pub root: std.json.Value
     pub options: bajv.types.Options
-    pub plan: bajv.plan.Plan
+    pub plan: Option<bajv.plan.Plan> = .None
+    pub jtd: Option<bajv.jtd.Plan> = .None
     pub errors: Vec<bajv.types.ErrorObject>
 }
 
@@ -230,6 +231,16 @@ move schema: std.json.Value
     }
     options.dialect = select_dialect(ajv, schema)?
     let root = schema.clone()
+    if options.jtd {
+        let jtd = bajv.jtd.compile(schema, options)?
+        return Validator {
+            root,
+            options,
+            plan: .None,
+            jtd: .Some(jtd),
+            errors: [],
+        }
+    }
     let plan = bajv.plan.compile(
     move root.clone(),
     move schema,
@@ -242,15 +253,59 @@ move schema: std.json.Value
     Validator {
         root,
         options,
-        plan,
+        plan: .Some(plan),
+        jtd: .None,
         errors: [],
+    }
+}
+
+// `new AjvJTD({})` equivalent: forces the JTD dialect regardless of flags.
+pub fn compile_jtd(ajv: Ajv, schema: std.json.Value) -> Validator fails { bajv.types.CompileError } {
+    let jtd_ajv = Ajv {
+        options: bajv.types.Options { jtd: true, ..ajv.options.clone() },
+        ..ajv.clone()
+    }
+    compile(jtd_ajv, schema.clone())?
+}
+
+// `validate_jtd` equivalent: compile and validate a JTD schema in one call.
+pub fn validate_jtd(
+ajv: Ajv,
+schema: std.json.Value,
+data: std.json.Value
+) -> Outcome fails { bajv.types.CompileError } {
+    let validator = compile_jtd(ajv, schema)?
+    validate_outcome(mut validator, data)
+}
+
+// Public serializer/parser entrypoints for JTD schemas.
+pub fn serialize_jtd(
+ajv: Ajv,
+schema: std.json.Value,
+data: std.json.Value
+) -> str fails { bajv.types.CompileError } {
+    let validator = compile_jtd(ajv, schema)?
+    match validator.jtd {
+        .Some(jtd) => bajv.jtd.serialize(jtd, data, validator.options),
+        .None => "",
+    }
+}
+
+pub fn parse_jtd(
+ajv: Ajv,
+schema: std.json.Value,
+text: str
+) -> bajv.jtd.ParseResult fails { bajv.types.CompileError } {
+    let validator = compile_jtd(ajv, schema)?
+    match validator.jtd {
+        .Some(jtd) => bajv.jtd.parse(jtd, text, validator.options),
+        .None => bajv.jtd.ParseResult { ok: false, value: std.json.Value.Null },
     }
 }
 
 // `validator.errors` is empty on success, matching AJV's `null` `validate.errors`.
 pub fn validate(mut validator: Validator, data: std.json.Value) -> bool {
-    let outcome = bajv.interp.run(validator.plan, data, validator.options)
-    validator.errors = outcome.errors
+    let outcome = validate_outcome(mut validator, data)
     outcome.valid
 }
 
@@ -258,9 +313,21 @@ pub fn validate_outcome(
 mut validator: Validator,
 data: std.json.Value
 ) -> Outcome {
-    let result = bajv.interp.run(validator.plan, data, validator.options)
-    validator.errors = result.errors.clone()
-    Outcome { valid: result.valid, errors: result.errors, data: result.data }
+    match validator.jtd {
+        .Some(jtd) => {
+            let result = bajv.jtd.run(jtd, data, validator.options)
+            validator.errors = result.errors.clone()
+            Outcome { valid: result.valid, errors: result.errors, data: result.data }
+        },
+        .None => match validator.plan {
+            .Some(plan) => {
+                let result = bajv.interp.run(plan, data, validator.options)
+                validator.errors = result.errors.clone()
+                Outcome { valid: result.valid, errors: result.errors, data: result.data }
+            },
+            .None => Outcome { valid: false, errors: [], data: data.clone() },
+        },
+    }
 }
 
 // Compile a schema and validate data against it (AJV `validate(schema, data)`).
@@ -295,6 +362,10 @@ schema: std.json.Value
             },
         },
         .None => (),
+    }
+    if ajv.options.jtd {
+        let mv = bajv.jtd.validate_meta(schema, ajv.options)?
+        return Outcome { valid: mv.valid, errors: mv.errors, data: mv.data }
     }
     let dialect = select_dialect(ajv, schema)?
     let meta = bajv.resolve.meta_schema(dialect)
