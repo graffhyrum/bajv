@@ -25,7 +25,6 @@ Blood 0.0.22 has no `fmt` verb, no LSP formatting provider, and no warnings-as-e
 ## Hooks (compiled Blood binaries)
 
 - **On edit (Zed)**: `.zed/settings.json` runs `.githooks/bajv-fmt --stdin` with `format_on_save: "on"`.
-- **On edit (Claude Code)**: `.claude/settings.json` `PostToolUse` on `Edit|Write|NotebookEdit` runs `.githooks/bajv-on-edit` — formats the `.blood` file, runs the full gate, blocks with diagnostics on regression, and reminds to commit after ~5 uncommitted changes.
 - **Before shell (OpenCode)**: `.opencode/plugins/block-python3.ts` rejects `python3` in agent shell commands and tells the agent to use Blood for scripting instead.
 - **On edit (OpenCode)**: `.opencode/plugins/format.ts` formats `.blood` files with `.githooks/bajv-fmt --write` and other supported files with `bun fmt`.
 - **On finish (OpenCode)**: `.opencode/plugins/gate-on-finish.ts` runs `.githooks/bajv-gate` at the end of each agent turn and reprompts the agent to fix failures (up to 3 attempts per session).

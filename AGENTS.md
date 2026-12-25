@@ -8,7 +8,7 @@ All gate logic lives in Blood under `src/gates/`; hooks execute compiled Blood b
 
 - `bajv.gates.gate.main` (`.githooks/bajv-gate`) is the single chokepoint: canonical format check, `blood check --all-errors`, `blood lint --dead --all-errors` with every finding (warning/advice included) promoted to an error by `bajv.gates.strict_lint.violations`, `blood test --all-reaching`, `blood build`, hook binary rebuild, and `br` tracker hygiene.
 - `blood-lint.json` enables `lexicon` with `allow: []` (no suppressed rules).
-- `.blood` files auto-format on edit via `.zed/settings.json` (`format_on_save`) and `.claude/settings.json` (`PostToolUse`), using `bajv.gates.fmt.main`.
+- `.blood` files auto-format on edit via `.zed/settings.json` (`format_on_save`), using `bajv.gates.fmt.main`.
 - `.githooks/pre-commit` (enabled via `core.hooksPath`) and the `Stop` hook enforce gate passage and a commit at least every ~5 changed files of completed work; `git commit --no-verify` is blocked.
 - See `QUALITY_GATES.md` for details.
 

@@ -4,7 +4,7 @@
       "format_on_save": "on",
       "formatter": {
         "external": {
-          "command": "/home/graff/projects/bajv/.githooks/bajv-fmt",
+          "command": ".githooks/bajv-fmt",
           "arguments": ["--stdin"]
         }
       }
