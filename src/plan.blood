@@ -319,7 +319,6 @@ priv fn check_order(dialect: bajv.types.Dialect) -> Vec<str> {
     "not",
     "anyOf",
     "oneOf",
-    "discriminator",
     "allOf",
     "if",
     "maximum",
@@ -351,6 +350,7 @@ priv fn check_order(dialect: bajv.types.Dialect) -> Vec<str> {
     "dependentSchemas",
     "properties",
     "patternProperties",
+    "discriminator",
     "unevaluatedProperties",
     ]
     let filtered: Vec<str> = []
@@ -2127,7 +2127,7 @@ priv fn node_refs(root: Node) -> Vec<str> {
                 bajv.plan.Check.Custom { form: CustomForm.Macro { node }, .. } => {
                     for r in node_refs(node) { out.push(r.clone()); continue() }
                 }
-                bajv.plan.Check.AllOf { branches } | bajv.plan.Check.Union { branches, .. } => {
+                bajv.plan.Check.AllOf { branches } | bajv.plan.Check.Union { branches, .. } | bajv.plan.Check.Discriminator { branches, .. } => {
                     for branch in branches {
                         for r in node_refs(branch) { out.push(r.clone()); continue() }
                         continue()

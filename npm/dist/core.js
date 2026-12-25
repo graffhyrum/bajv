@@ -18,6 +18,9 @@ function serializeFormatDef(def) {
       return JSON.stringify({ type: def.type || "string", validate: def.validate });
     }
     if (typeof def.validate === "function") return null;
+    if (typeof def.predicate === "string") {
+      return JSON.stringify({ type: def.type || "string", predicate: def.predicate });
+    }
     if (typeof def.pattern === "string") {
       return JSON.stringify({ type: def.type || "string", pattern: def.pattern });
     }
@@ -319,6 +322,11 @@ class AjvCore {
         applyInPlace(data, res.data);
       }
       const errs = Array.isArray(res.errors) ? res.errors.slice() : [];
+      for (const e of errs) {
+        if (e && e.keyword === "discriminator" && e.params && e.params.error === "tag" && !Object.prototype.hasOwnProperty.call(e.params, "tagValue")) {
+          e.params.tagValue = undefined;
+        }
+      }
       if (self._jsKeywords.size > 0 || self._jsFormats.size > 0) {
         runJsChecks(expanded, data, self._jsKeywords, self._jsFormats, "", errs, self.opts);
       }
