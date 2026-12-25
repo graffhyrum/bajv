@@ -454,9 +454,11 @@ child: Node,
 move instance_path: str,
 data: std.json.Value
 ) -> Frame {
+    let plan = frame.plan
+    let options = frame.options
     let sub = Frame {
-        plan: frame.plan.clone(),
-        options: frame.options.clone(),
+        plan,
+        options,
         errors: [],
         instance_path,
         all_errors: frame.all_errors,
@@ -465,6 +467,8 @@ data: std.json.Value
         data: data.clone(),
     }
     let done = validate(move sub, child, data)
+    frame.plan = done.plan
+    frame.options = done.options
     let out_frame = frame
     for e in done.errors {
         out_frame.errors.push(e.clone())
