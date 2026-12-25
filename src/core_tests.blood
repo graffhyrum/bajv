@@ -800,4 +800,5 @@ test "ffi validates compiled plans for json schema and jtd" {
     jtd_req.push("data", std.json.Value.Str { value: "jtd" })
     let jtd_result = std.json.Value.parse(bajv.ffi.dispatch(std.json.encode(jtd_req.finish())))?
     assert jtd_result.get_view("valid") is .Some(v) && v.as_bool() == .Some(true)
+    assert jtd_result.get_view("data") is .Some(v) && v.as_str() == .Some("jtd")
 }
