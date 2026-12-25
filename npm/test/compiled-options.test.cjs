@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const Ajv = require("../dist/ajv.js");
+const AjvJTD = require("../dist/jtd.js");
 
 test("compiled validation keeps its allErrors option snapshot", () => {
   const ajv = new Ajv({ allErrors: false });
@@ -79,4 +80,15 @@ test("compiled plans retain refs and registered formats", () => {
   assert.equal(validate("abc"), true);
   assert.equal(validate("ABCD"), false);
   assert.equal(validate(1), false);
+});
+
+test("JTD verbose errors retain nested failing data", () => {
+  const ajv = new AjvJTD({ verbose: true });
+  const validate = ajv.compile({
+    properties: { child: { properties: { value: { type: "int32" } } } },
+  });
+
+  assert.equal(validate({ child: { value: "invalid" } }), false);
+  assert.equal(validate.errors[0].instancePath, "/child/value");
+  assert.equal(validate.errors[0].data, "invalid");
 });

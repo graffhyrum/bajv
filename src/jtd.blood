@@ -434,16 +434,16 @@ pub struct Frame {
     pub data: std.json.Value = std.json.Value.Null
 }
 
-pub fn run(plan: Plan, data: std.json.Value, options: bajv.types.Options) -> Result {
+pub fn run(move plan: Plan, data: std.json.Value, options: bajv.types.Options) -> Result {
     let frame = Frame {
-        plan: plan.clone(),
+        plan,
         options: options.clone(),
         errors: [],
         instance_path: "",
         all_errors: options.all_errors,
         data: data.clone(),
     }
-    let root = plan.root.clone()
+    let root = frame.plan.root.clone()
     let result = validate(move frame, root, data)
     Result { valid: result.errors.is_empty(), errors: result.errors, data: data.clone() }
 }
@@ -1254,7 +1254,7 @@ pub fn parse(plan: Plan, text: str, options: bajv.types.Options) -> ParseResult 
     } catch {
         std.json.Bad { .. } => return ParseResult { ok: false, value: std.json.Value.Null },
     }
-    let result = run(plan, value, options)
+    let result = run(plan.clone(), value, options)
     if options.parse_date && has_timestamp(plan.root, plan.definitions, 0) {
         return ParseResult { ok: false, value: std.json.Value.Null }
     }

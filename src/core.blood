@@ -315,13 +315,13 @@ data: std.json.Value
 ) -> Outcome {
     match validator.jtd {
         .Some(jtd) => {
-            let result = bajv.jtd.run(jtd, data, validator.options)
+            let result = bajv.jtd.run(jtd.clone(), data, validator.options)
             validator.errors = result.errors.clone()
             Outcome { valid: result.valid, errors: result.errors, data: result.data }
         },
         .None => match validator.plan {
             .Some(plan) => {
-                let result = bajv.interp.run(plan, data, validator.options)
+                let result = bajv.interp.run(plan.clone(), data, validator.options)
                 validator.errors = result.errors.clone()
                 Outcome { valid: result.valid, errors: result.errors, data: result.data }
             },

@@ -34,7 +34,7 @@ pub struct Frame {
 
 pub fn Frame.new(
 options: bajv.types.Options,
-plan: bajv.plan.Plan,
+move plan: bajv.plan.Plan,
 data: std.json.Value
 ) -> Frame {
     let scope: Vec<str> = [plan.root_base.clone()]
@@ -42,7 +42,7 @@ data: std.json.Value
         errors: [],
         all_errors: options.all_errors,
         options: options.clone(),
-        plan: plan.clone(),
+        plan,
         data: data.clone(),
         local: data.clone(),
         scope,
@@ -1743,12 +1743,13 @@ pub struct Result {
 }
 
 pub fn run(
-plan: bajv.plan.Plan,
+move plan: bajv.plan.Plan,
 data: std.json.Value,
 options: bajv.types.Options
 ) -> Result {
-    let frame = Frame.new(options, plan, data)
-    validate_node(mut frame, plan.root, data)
+    let root = plan.root.clone()
+    let frame = Frame.new(options, move plan, data)
+    validate_node(mut frame, root, data)
     let mutated = if data.is_object() || data.is_array() { frame.data } else { data }
     Result { valid: frame.errors.is_empty(), errors: frame.errors, data: mutated }
 }
