@@ -1,7 +1,7 @@
 # How the Blood port can be a 100% drop-in replacement for the `ajv` npm package in Node
 
 **Ticket:** `bajv-mto.6` (blocks `bajv-mto.9`, the v1 compatibility-boundary decision).
-**Primary sources:** AJV 8.20.0 checkout `ajv/` (`5ead5fd1`); read-only Blood 0.0.22 toolchain docs (`blood guide`, `blood map`; `/home/graff/.blood/bin/blood`); `blood-anything` 0.1.3 CLI/help/guide/doctor and its installed implementation at `/home/graff/.bun/install/global/node_modules/@vincentkoc/blood-anything/`; local Node `v26.13.1` (`node:ffi` probe); earlier decisions in `research/blood-validator-architecture.md` and `research/blood-std-mapping.md`. No Blood store, source, or git metadata was modified.
+**Primary sources:** AJV 8.20.0 checkout `ajv/` (`5ead5fd1`); read-only Blood 0.0.22 toolchain docs (`blood guide`, `blood map`; `$HOME/.blood/bin/blood`); `blood-anything` 0.1.3 CLI/help/guide/doctor and its installed implementation at `$HOME/.bun/install/global/node_modules/@vincentkoc/blood-anything/`; local Node `v26.13.1` (`node:ffi` probe); earlier decisions in `research/blood-validator-architecture.md` and `research/blood-std-mapping.md`. No Blood store, source, or git metadata was modified.
 
 ## Decision
 

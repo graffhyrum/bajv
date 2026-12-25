@@ -1,10 +1,25 @@
 namespace bajv.gates.gate
 
-pub fn blood_bin() -> str needs { std.sys.Env } {
+priv fn path_exists(p: str) -> bool needs { std.sys.Fs } {
+    try {
+        std.sys.Fs.exists(p)?
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+}
+
+pub fn blood_bin() -> str needs { std.sys.Env, std.sys.Fs } {
     match std.sys.Env.var_non_empty("BLOOD") {
         .Some(p) => p,
         .None => match std.sys.Env.var_non_empty("HOME") {
-            .Some(home) => "${home}/.blood/bin/blood",
+            .Some(home) => {
+                let candidate = "${home}/.blood/bin/blood"
+                if path_exists(candidate) {
+                    candidate
+                } else {
+                    "blood"
+                }
+            },
             .None => "blood",
         },
     }
@@ -49,38 +64,40 @@ pub fn check_lint_config() -> bool needs { std.sys.Fs } {
     }
 }
 
-pub fn build_hook_binaries(blood: str) -> bool needs { std.sys.Process, std.sys.Stdio } {
-    let entries = [
-    "bajv.gates.fmt.main",
-    "bajv.gates.strict_lint.main",
-    "bajv.gates.gate.main",
-    "bajv.gates.hooks.pre_commit.main",
-    "bajv.gates.hooks.pre_bash.main",
-    "bajv.gates.hooks.on_edit.main",
-    "bajv.gates.hooks.on_stop.main",
-    ]
-    let paths = [
-    ".githooks/bajv-fmt",
-    ".githooks/bajv-strict-lint",
-    ".githooks/bajv-gate",
-    ".githooks/pre-commit",
-    ".githooks/bajv-pre-bash",
-    ".githooks/bajv-on-edit",
-    ".githooks/bajv-on-stop",
-    ]
-    for i in 0..entries.len() {
-        let ok = bajv.gates.util.run_or_log(blood, ["build", entries[i].clone(), "-o", paths[i].clone()])
-        if !ok {
-            return false
-        }
-        continue()
+pub fn check_no_home_paths() -> bool needs { std.sys.Process, std.sys.Stdio } {
+    let pattern = "/home/[A-Za-z0-9._-]+/"
+    let r = bajv.gates.util.run("git", ["--no-pager", "grep", "-n", "-I", "-E", pattern])
+    if r.status == 1 {
+        return true
     }
-    let diff = bajv.gates.util.run("git", ["--no-pager", "diff", "--name-only", "--", ".githooks"])
-    if !diff.out.trim().is_empty() {
-        let _ = bajv.gates.util.errmsg("hook binaries changed; git add .githooks and re-commit")
+    if r.status == 0 {
+        let _ = bajv.gates.util.errmsg("hardcoded /home/<user>/ paths found in tracked files:\n${r.out}")
         return false
     }
-    true
+    let _ = bajv.gates.util.errmsg("git grep failed (exit ${r.status})\n${r.err}")
+    false
+}
+
+pub fn check_tracker() -> bool needs { std.sys.Process, std.sys.Fs, std.sys.Stdio } {
+    if !path_exists(".beads/beads.db") {
+        return true
+    }
+    let probe = bajv.gates.util.run("br", ["--version"])
+    if !probe.ok {
+        return true
+    }
+    if !bajv.gates.util.run_or_log("br", ["sync", "--flush-only"]) {
+        return false
+    }
+    let jsonl = bajv.gates.util.run("git", ["--no-pager", "diff", "--name-only", "--", ".beads/issues.jsonl"])
+    if !jsonl.out.trim().is_empty() {
+        let _ = bajv.gates.util.errmsg("stage .beads/issues.jsonl (br sync --flush-only) and re-commit")
+        return false
+    }
+    if !bajv.gates.util.run_or_log("br", ["doctor"]) {
+        return false
+    }
+    bajv.gates.util.run_or_log("br", ["dep", "cycles"])
 }
 
 pub fn run() -> u8 needs {
@@ -98,6 +115,11 @@ pub fn run() -> u8 needs {
     let _ = bajv.gates.util.emit("==> quality gate: canonical format\n")
     if bajv.gates.fmt.check_files(tracked_blood_files(), false) != 0 {
         let _ = bajv.gates.util.errmsg("format .blood files with bajv.gates.fmt --write")
+        return 1
+    }
+
+    let _ = bajv.gates.util.emit("==> quality gate: no hardcoded home paths\n")
+    if !check_no_home_paths() {
         return 1
     }
 
@@ -126,24 +148,24 @@ pub fn run() -> u8 needs {
         return 1
     }
 
-    let _ = bajv.gates.util.emit("==> quality gate: hook binaries\n")
-    if !build_hook_binaries(blood) {
+    let _ = bajv.gates.util.emit("==> quality gate: cdylib build\n")
+    try {
+        std.sys.Fs.make_dir_all("native")?
+    } catch {
+        std.sys.IoError { .. } => {
+            let _ = bajv.gates.util.errmsg("failed to create native/")
+            return 1
+        },
+    }
+    if !bajv.gates.util.run_or_log(
+    blood,
+    ["build", "bajv", "--emit", "cdylib", "--emit-header", "native/bajv.h", "-o", "native/libbajv.so"],
+    ) {
         return 1
     }
 
     let _ = bajv.gates.util.emit("==> quality gate: tracker hygiene\n")
-    if !bajv.gates.util.run_or_log("br", ["sync", "--flush-only"]) {
-        return 1
-    }
-    let jsonl = bajv.gates.util.run("git", ["--no-pager", "diff", "--name-only", "--", ".beads/issues.jsonl"])
-    if !jsonl.out.trim().is_empty() {
-        let _ = bajv.gates.util.errmsg("stage .beads/issues.jsonl (br sync --flush-only) and re-commit")
-        return 1
-    }
-    if !bajv.gates.util.run_or_log("br", ["doctor"]) {
-        return 1
-    }
-    if !bajv.gates.util.run_or_log("br", ["dep", "cycles"]) {
+    if !check_tracker() {
         return 1
     }
 

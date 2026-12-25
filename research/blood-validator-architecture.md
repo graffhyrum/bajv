@@ -1,7 +1,7 @@
 # Replacing AJV runtime JS codegen with Blood while preserving the validator contract
 
 **Ticket:** How can Blood replace AJV runtime JS codegen while preserving the validator contract?
-**Primary sources:** AJV 8.20.0 checkout at `ajv/` (commit `5ead5fd1`), read-only Blood 0.0.22 toolchain docs (`blood guide`, `blood show`, `blood map`, `blood --help-all`) at `/home/graff/.blood/bin/blood`. No Blood store or source files were modified during this research.
+**Primary sources:** AJV 8.20.0 checkout at `ajv/` (commit `5ead5fd1`), read-only Blood 0.0.22 toolchain docs (`blood guide`, `blood show`, `blood map`, `blood --help-all`) at `$HOME/.blood/bin/blood`. No Blood store or source files were modified during this research.
 
 ## Decision
 

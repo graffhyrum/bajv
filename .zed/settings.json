@@ -4,8 +4,8 @@
       "format_on_save": "on",
       "formatter": {
         "external": {
-          "command": ".githooks/bajv-fmt",
-          "arguments": ["--stdin"]
+          "command": "blood",
+          "arguments": ["run", "bajv.gates.fmt.main", "--", "--stdin"]
         }
       }
     }

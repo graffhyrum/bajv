@@ -5,7 +5,7 @@
 **Primary sources**
 
 - Upstream AJV 8.20.0 (`5ead5fd1`) checked out at `ajv/`; every AJV citation below is `ajv/<path>:<line>`.
-- Blood 0.0.22 (`#22a8a91f`): read-only `blood guide std`, `blood guide packages`, `blood map --sig 'std.json.*'`, `blood show --docs …`, `blood show …` (source excerpts with `FILE.blood:LINE`). Command outputs are reproducible in `/home/graff/projects/bajv`.
+- Blood 0.0.22 (`#22a8a91f`): read-only `blood guide std`, `blood guide packages`, `blood map --sig 'std.json.*'`, `blood show --docs …`, `blood show …` (source excerpts with `FILE.blood:LINE`). Command outputs are reproducible in `<repo>`.
 - `pkg/regex` API: `https://raw.githubusercontent.com/anomalyco/blood/v0.0.22/pkg/regex/README.md` (fetched; package is not in the local cache and not yet a dependency of `package.blood`). `pkg/http` README/source in `~/.cache/blood/pkgs/` was checked for URI utilities.
 
 ---

@@ -1,7 +1,7 @@
 # Minimal Blood core to replace AJV's modules using `std` and `pkg`
 
 **Ticket:** `bajv-mto.7` — "What minimal Blood implementation can replace AJV's modules using std and pkg facilities?"
-**Primary sources:** AJV 8.20.0 (`5ead5fd1`) checkout at `ajv/`; read-only Blood 0.0.22 toolchain queries (`blood guide std|packages|style|naming|traps|ffi|list`, `blood map --sig`, `blood map --smells`, `blood show --docs`) at `/home/graff/.blood/bin/blood`; prior decisions in `research/blood-validator-architecture.md` and `research/blood-std-mapping.md`; existing landed `src/runtime/equal.blood`, `src/runtime/ucs2length.blood` and `br show bajv-mto.4|bajv-mto.5|bajv-mto`. No `.blood/` store, git metadata or source files were modified during this research.
+**Primary sources:** AJV 8.20.0 (`5ead5fd1`) checkout at `ajv/`; read-only Blood 0.0.22 toolchain queries (`blood guide std|packages|style|naming|traps|ffi|list`, `blood map --sig`, `blood map --smells`, `blood show --docs`) at `$HOME/.blood/bin/blood`; prior decisions in `research/blood-validator-architecture.md` and `research/blood-std-mapping.md`; existing landed `src/runtime/equal.blood`, `src/runtime/ucs2length.blood` and `br show bajv-mto.4|bajv-mto.5|bajv-mto`. No `.blood/` store, git metadata or source files were modified during this research.
 
 ## Answer in brief
 

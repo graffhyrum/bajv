@@ -10,4 +10,5 @@
 *.obj
 /bajv
 /native/
+/.githooks/bajv-*
 /.idea/

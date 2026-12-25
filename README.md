@@ -1,4 +1,4 @@
-# bajv
+<h1 align="center"><img src="docs/bajv-header.svg" alt="bajv — AJV-compatible JSON Schema and JTD validation implemented in Blood" width="100%" /></h1>
 
 Drop-in AJV `8.20.0` replacement implemented in pure [Blood](https://github.com/anomalyco/blood) with a thin Node shim over Blood's `--emit cdylib` C ABI.
 
@@ -74,7 +74,7 @@ src/core.blood -> src/plan.blood / src/resolve.blood / src/interp.blood / src/jt
 
 ## Build, Test, and Verify
 
-Requires Blood `0.0.22` (with Clang 16+) and Node 26+ for the `node:ffi` shim.
+Requires [Blood](https://github.com/anomalyco/blood) `0.0.22` (installer: `https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh`, with Clang 16+) and Node 26+ for the `node:ffi` shim.
 
 ```sh
 # Build CLI binary and run unit tests
@@ -86,8 +86,9 @@ blood build
 mkdir -p native
 blood build bajv --emit cdylib --emit-header native/bajv.h -o native/libbajv.so
 
-# Run the full quality gate (format, check, strict lint, tests, build, hooks, tracker)
-.githooks/bajv-gate
+# Run the full quality gate (format, path check, check, strict lint, tests, build, cdylib, optional tracker)
+git config core.hooksPath .githooks
+blood run bajv.gates.gate.main
 
 # Run the pinned 5581-case differential corpus against AJV 8.20.0 oracle
 ./bajv < research/corpus/ajv_cases.ndjson > /tmp/bajv_out.ndjson
