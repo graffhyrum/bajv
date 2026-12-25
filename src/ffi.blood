@@ -1,0 +1,253 @@
+namespace bajv.ffi
+
+// Pure Blood C ABI bridge for the drop-in Node/npm shim.
+// Single stateless JSON-envelope entrypoint `bajv_call`:
+//   returns 0 = OK (result JSON written to `out`, length in `out_len[0]`)
+//   returns 1 = BUFFER_TOO_SMALL (required length in `out_len[0]`)
+//   returns 2 = INVALID_UTF8 / bad request (error JSON written when buffer fits)
+
+priv fn err_envelope(err: bajv.types.CompileError) -> std.json.Value {
+    let o = std.json.object()
+    o.push("ok", std.json.Value.Bool { value: false })
+    o.push("error", bajv.core.compile_error_json(err))
+    o.finish()
+}
+
+priv fn bad_request(move message: str) -> std.json.Value {
+    let e = std.json.object()
+    e.push("kind", std.json.Value.Str { value: "Error" })
+    e.push("message", std.json.Value.Str { value: message })
+    let o = std.json.object()
+    o.push("ok", std.json.Value.Bool { value: false })
+    o.push("error", e.finish())
+    o.finish()
+}
+
+priv fn field_str(obj: std.json.Value, key: str, fallback: str) -> str {
+    match obj.get_view(key) {
+        .Some(v) => match v.as_str() {
+            .Some(s) => s.clone(),
+            .None => fallback,
+        },
+        .None => fallback,
+    }
+}
+
+priv fn build_ajv(req: std.json.Value) -> bajv.core.Ajv {
+    let options = match req.get_view("options") {
+        .Some(o) => bajv.types.options_from_json(o),
+        .None => bajv.types.Options {},
+    }
+    if req.get_view("jtd") is .Some(v) {
+        if v.as_bool() == .Some(true) {
+            options.jtd = true
+        }
+    }
+    if req.get_view("dialect") is .Some(v) {
+        if v.as_str() is .Some(s) {
+            if s == "2019" {
+                options.dialect = bajv.types.Dialect.Draft2019
+            } else if s == "2020" {
+                options.dialect = bajv.types.Dialect.Draft2020
+            }
+        }
+    }
+    let ajv = bajv.core.new_ajv(options)
+    let ajv = match req.get_view("schemas") {
+        .Some(std.json.Value.Object { keys, values }) => loop (i: u64 = 0, cur: bajv.core.Ajv = move ajv) {
+            if i >= keys.len() {
+                break cur
+            }
+            let next = bajv.core.add_schema(move cur, keys[i].clone(), values[i].clone())
+            continue(i + 1, next)
+        },
+        _ => ajv,
+    }
+    let ajv = match req.get_view("formats") {
+        .Some(std.json.Value.Object { keys, values }) => loop (i: u64 = 0, cur: bajv.core.Ajv = move ajv) {
+            if i >= keys.len() {
+                break cur
+            }
+            let spec = values[i].as_str() ?? ""
+            let next = bajv.core.add_format(move cur, keys[i].clone(), spec)
+            continue(i + 1, next)
+        },
+        _ => ajv,
+    }
+    match req.get_view("keywords") {
+        .Some(std.json.Value.List { items }) => loop (i: u64 = 0, cur: bajv.core.Ajv = move ajv) {
+            if i >= items.len() {
+                break cur
+            }
+            let saved = cur.clone()
+            let next = try {
+                bajv.core.add_keyword(move cur, items[i].clone())?
+            } catch {
+                bajv.types.CompileError.InvalidSchema { .. }
+                | bajv.types.CompileError.Unsupported { .. }
+                | bajv.types.CompileError.MissingRef { .. } => saved,
+            }
+            continue(i + 1, next)
+        },
+        _ => ajv,
+    }
+}
+
+priv fn outcome_json(r: bajv.core.Outcome, options: bajv.types.Options) -> std.json.Value {
+    let o = std.json.object()
+    o.push("ok", std.json.Value.Bool { value: true })
+    o.push("valid", std.json.Value.Bool { value: r.valid })
+    if r.errors.is_empty() {
+        o.push("errors", std.json.Value.Null)
+    } else {
+        let arr: Vec<std.json.Value> = []
+        for e in r.errors {
+            arr.push(bajv.types.error_to_json(e, options))
+            continue()
+        }
+        let error_field = std.json.Value.parse(std.json.encode(arr)) ?? std.json.Value.Null
+        o.push("errors", error_field)
+    }
+    o.push("errorsText", std.json.Value.Str { value: bajv.types.errors_text(r.errors, ", ", "data") })
+    o.push("data", r.data)
+    o.finish()
+}
+
+priv fn handle(req: std.json.Value) -> std.json.Value fails { bajv.types.CompileError } {
+    let op = field_str(req, "op", "")
+    if op == "version" {
+        let o = std.json.object()
+        o.push("ok", std.json.Value.Bool { value: true })
+        o.push("version", std.json.Value.Str { value: "8.20.0" })
+        o.push("engine", std.json.Value.Str { value: "bajv" })
+        return o.finish()
+    }
+    let ajv = build_ajv(req)
+    let schema = match req.get_view("schema") {
+        .Some(v) => v.to_owned(),
+        .None => std.json.Value.Null,
+    }
+    let data = match req.get_view("data") {
+        .Some(v) => v.to_owned(),
+        .None => std.json.Value.Null,
+    }
+    if op == "compile" {
+        let _ = bajv.core.compile(ajv, schema.clone())?
+        let o = std.json.object()
+        o.push("ok", std.json.Value.Bool { value: true })
+        return o.finish()
+    }
+    if op == "validate" {
+        let r = if ajv.options.jtd {
+            bajv.core.validate_jtd(ajv, schema, data)?
+        } else {
+            bajv.core.validate_data(ajv, schema, data)?
+        }
+        return outcome_json(r, ajv.options)
+    }
+    if op == "validateSchema" {
+        let r = bajv.core.validate_schema(ajv, schema)?
+        return outcome_json(r, ajv.options)
+    }
+    if op == "serialize" {
+        let text = bajv.core.serialize_jtd(ajv, schema, data)?
+        let o = std.json.object()
+        o.push("ok", std.json.Value.Bool { value: true })
+        o.push("serialized", std.json.Value.Str { value: text })
+        return o.finish()
+    }
+    if op == "parse" {
+        let input = field_str(req, "json", "")
+        let r = bajv.core.parse_jtd(ajv, schema, input)?
+        let o = std.json.object()
+        o.push("ok", std.json.Value.Bool { value: true })
+        o.push("parsed", r.value)
+        o.push("parseFailed", std.json.Value.Bool { value: !r.ok })
+        return o.finish()
+    }
+    if op == "addKeyword" {
+        let def = req.get_view("keyword") ?? std.json.Value.Null
+        let _ = bajv.core.add_keyword(move ajv, def.clone())?
+        let o = std.json.object()
+        o.push("ok", std.json.Value.Bool { value: true })
+        return o.finish()
+    }
+    if op == "addVocabulary" {
+        let defs = req.get_view("vocabulary") ?? std.json.Value.Null
+        let _ = bajv.core.add_vocabulary(move ajv, defs.clone())?
+        let o = std.json.object()
+        o.push("ok", std.json.Value.Bool { value: true })
+        return o.finish()
+    }
+    if op == "compileAsync" {
+        let loaded: Map<str, std.json.Value> = Map.new<str, std.json.Value>()
+        match req.get_view("loaded") {
+            .Some(std.json.Value.Object { keys, values }) => loop (i: u64 = 0) {
+                if i >= keys.len() {
+                    break
+                }
+                loaded.insert(keys[i].clone(), values[i].clone())
+                continue(i + 1)
+            },
+            _ => (),
+        }
+        let _ = bajv.core.compile_async(move ajv, schema, loaded)?
+        let o = std.json.object()
+        o.push("ok", std.json.Value.Bool { value: true })
+        return o.finish()
+    }
+    if op == "metaSchema" {
+        let d = field_str(req, "dialect", "draft7")
+        let meta = if d == "2019" {
+            bajv.resolve.meta_schema(bajv.types.Dialect.Draft2019)
+        } else if d == "2020" {
+            bajv.resolve.meta_schema(bajv.types.Dialect.Draft2020)
+        } else {
+            bajv.resolve.meta_schema(bajv.types.Dialect.Draft7)
+        }
+        let o = std.json.object()
+        o.push("ok", std.json.Value.Bool { value: true })
+        o.push("metaSchema", meta)
+        return o.finish()
+    }
+    bad_request("unknown op: ${op}")
+}
+
+pub fn dispatch(req_json: str) -> str {
+    let parsed = try {
+        std.json.Value.parse(req_json)?
+    } catch {
+        std.json.Bad { .. } => return std.json.encode(bad_request("invalid JSON request")),
+    }
+    let resp = try {
+        handle(parsed)?
+    } catch {
+        err => err_envelope(err),
+    }
+    std.json.encode(resp)
+}
+
+@export("bajv_call")
+pub fn bajv_call(req: [u8], mut out: [u8], mut out_len: [u64]) -> i32 {
+    let text = try {
+        std.text.from_utf8_slice(req)?
+    } catch {
+        std.Malformed { .. } => return 2,
+    }
+    let resp = dispatch(text)
+    let resp_len = resp.len()
+    if out_len.len() > 0 {
+        out_len[0] = resp_len
+    }
+    if out.len() < resp_len {
+        return 1
+    }
+    loop (i: u64 = 0) {
+        if i >= resp_len {
+            break
+        }
+        out[i] = resp.byte(i)
+        continue(i + 1)
+    }
+    0
+}

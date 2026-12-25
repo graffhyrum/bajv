@@ -2,4 +2,5 @@ Package {
     name: "bajv"
     version: "0.1.0"
     entry: "bajv.main"
+    ffi: Ffi { symbols: ["bajv_call"] }
 }

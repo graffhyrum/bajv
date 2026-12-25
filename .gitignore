@@ -9,3 +9,5 @@
 *.o
 *.obj
 /bajv
+/native/
+/.idea/

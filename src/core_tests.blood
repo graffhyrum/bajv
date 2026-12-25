@@ -737,3 +737,14 @@ test "discriminator keyword and multipleOfPrecision" {
     let mult = std.json.Value.parse(r#"{"type":"number","multipleOf":0.1}"#)?
     assert bajv.core.validate_data(ajv, mult, std.json.Value.parse("0.3")?)?.valid
 }
+
+test "ffi dispatch handles json envelopes" {
+    let ver = std.json.Value.parse(bajv.ffi.dispatch(r#"{"op":"version"}"#))?
+    assert ver.get_view("ok") is .Some(v) && v.as_bool() == .Some(true)
+    let ok = std.json.Value.parse(bajv.ffi.dispatch(r#"{"op":"validate","schema":{"type":"string"},"data":"hi"}"#))?
+    assert ok.get_view("valid") is .Some(v) && v.as_bool() == .Some(true)
+    let ser = std.json.Value.parse(bajv.ffi.dispatch(r#"{"op":"serialize","jtd":true,"schema":{"properties":{"a":{"type":"uint8"}}},"data":{"a":7,"b":9}}"#))?
+    assert ser.get_view("serialized") is .Some(v) && v.as_str() == .Some(r#"{"a":7}"#)
+    let bad = std.json.Value.parse(bajv.ffi.dispatch("not json"))?
+    assert bad.get_view("ok") is .Some(v) && v.as_bool() == .Some(false)
+}
