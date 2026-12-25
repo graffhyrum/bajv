@@ -3,6 +3,9 @@
   "version": "8.20.0",
   "description": "Drop-in AJV 8.20.0 replacement backed by Blood (bajv)",
   "main": "dist/ajv.js",
+  "scripts": {
+    "test": "node --test test/*.test.cjs"
+  },
   "sideEffects": false,
   "files": ["dist/"]
 }

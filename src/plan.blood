@@ -4,7 +4,7 @@ namespace bajv.plan
 // Each node/check carries the AJV `errSchemaPath` prefix so error objects get
 // AJV-identical `schemaPath` values without source text or code generation.
 
-@derive(Copy, Eq)
+@derive(Copy, Eq, std.Json)
 pub enum JsonType {
     Null,
     Bool,
@@ -156,18 +156,38 @@ priv fn valid_pointer(text: str) -> bool {
 
 priv const MAX_ALIAS_HOPS: u64 = 16
 
+@derive(std.Json)
 pub enum Node {
     Bool { value: bool, schema_path: str },
     Schema { schema_path: str, checks: Vec<Check>, parent: std.json.Value },
 }
 
-@derive(Copy, Eq)
+@derive(std.Json)
+pub struct DefaultEntry {
+    pub key: str
+    pub value: std.json.Value
+}
+
+@derive(std.Json)
+pub struct PropertyPlan {
+    pub key: str
+    pub node: Node
+}
+
+@derive(std.Json)
+pub struct PatternPropertyPlan {
+    pub matcher: bajv.runtime.regex.Matcher
+    pub node: Node
+}
+
+@derive(Copy, Eq, std.Json)
 pub enum LimitTarget {
     StringChars,
     ArrayItems,
     ObjectProps,
 }
 
+@derive(std.Json)
 pub enum AdditionalBehavior {
     Skip,
     Reject,
@@ -176,16 +196,19 @@ pub enum AdditionalBehavior {
     Subschema(Node),
 }
 
+@derive(std.Json)
 pub struct DataArg {
     pub reference: bajv.types.DataRef
     pub schema_type: str
 }
 
+@derive(std.Json)
 pub enum CustomForm {
     Predicate { predicate: str, schema: std.json.Value }
     Macro { node: Node }
 }
 
+@derive(std.Json)
 pub enum FormatCheck {
     Annotation,
     Regex { matcher: bajv.runtime.regex.Matcher },
@@ -193,23 +216,25 @@ pub enum FormatCheck {
     Async,
 }
 
+@derive(std.Json)
 pub struct FormatDef {
     pub check: FormatCheck
     pub format_type: str = "string"
 }
 
+@derive(std.Json)
 pub enum Check {
     Noop,
     Ref { target: str },
     DynamicRef { anchor: str, static_target: str },
-    Defaults { entries: Vec<(str, std.json.Value)>, array: bool },
+    Defaults { entries: Vec<DefaultEntry>, array: bool },
     Custom { schema_path: str, keyword: str, form: CustomForm },
     Format { schema_path: str, format: str, def: Option<FormatDef>, data: Option<DataArg> },
     UnevaluatedProperties { schema_path: str, behavior: AdditionalBehavior },
     UnevaluatedItems { schema_path: str, behavior: AdditionalBehavior }
     Type { schema_path: str, types: Vec<JsonType>, label: str, type_param: std.json.Value },
     Required { schema_path: str, names: Vec<str>, data: Option<DataArg> },
-    Properties { schema_path: str, props: Vec<(str, Node)> },
+    Properties { schema_path: str, props: Vec<PropertyPlan> },
     AdditionalProperties {
         schema_path: str
         defined: Vec<str>
@@ -237,7 +262,7 @@ pub enum Check {
     },
     MultipleOf { schema_path: str, divisor: f64, divisor_json: std.json.Value, data: Option<DataArg> },
     Pattern { schema_path: str, pattern: str, matcher: bajv.runtime.regex.Matcher, data: Option<DataArg> },
-    PatternProperties { schema_path: str, pairs: Vec<(bajv.runtime.regex.Matcher, Node)> },
+    PatternProperties { schema_path: str, pairs: Vec<PatternPropertyPlan> },
     ItemsTuple { schema_path: str, keyword: str, items: Vec<Node> },
     ItemsAll { schema_path: str, keyword: str, node: Node },
     AdditionalItems {
@@ -263,6 +288,7 @@ pub enum Check {
     UniqueItems { schema_path: str, data: Option<DataArg>, optimized: bool, item_types: Vec<str> },
 }
 
+@derive(std.Json)
 pub enum Dependency {
     Prop { property: str, names: Vec<str>, deps_text: str },
     Schema { property: str, node: Node },
@@ -280,6 +306,7 @@ pub struct Env {
     pub composite: bool
 }
 
+@derive(std.Json)
 pub struct Plan {
     pub root: Node
     pub refs: Map<str, Node>
@@ -671,7 +698,7 @@ env: Env,
 move v: std.json.Value,
 schema_path: str,
 ) -> Check fails { bajv.types.CompileError } {
-    let props: Vec<(str, Node)> = []
+    let props: Vec<PropertyPlan> = []
     if !v.is_object() {
         fail bajv.types.CompileError.InvalidSchema {
             message: "properties must be object",
@@ -692,7 +719,7 @@ schema_path: str,
         let sub_path = bajv.resolve.join_fragment(base, key)
         let sub_env = Env { data_level: env.data_level + 1, ..env.clone() }
         let sub = compile_in(sub_env, move values[i].clone(), sub_path)?
-        props.push((key, sub))
+        props.push(PropertyPlan { key, node: sub })
         continue(i + 1)
     }
     Check.Properties {
@@ -1051,7 +1078,7 @@ schema_path: str,
         }
     }
     let base = bajv.resolve.join_fragment(schema_path, "patternProperties")
-    let pairs: Vec<(bajv.runtime.regex.Matcher, Node)> = []
+    let pairs: Vec<PatternPropertyPlan> = []
     let (keys, values) = match v {
         std.json.Value.Object { keys, values } => (keys, values),
         _ => fail bajv.types.CompileError.InvalidSchema {
@@ -1067,7 +1094,7 @@ schema_path: str,
         let sub_path = bajv.resolve.join_fragment(base, pattern)
         let sub_env = Env { data_level: env.data_level + 1, ..env.clone() }
         let node = compile_in(sub_env, move values[i].clone(), sub_path)?
-        pairs.push((matcher, node))
+        pairs.push(PatternPropertyPlan { matcher, node })
         continue(i + 1)
     }
     Check.PatternProperties { schema_path: base, pairs }
@@ -1806,14 +1833,14 @@ array: bool
         .Some(s) => s.to_owned(),
         .None => return .None,
     }
-    let entries: Vec<(str, std.json.Value)> = []
+    let entries: Vec<DefaultEntry> = []
     match source {
         std.json.Value.Object { keys, values } => loop (i: u64 = 0) {
             if i >= keys.len() {
                 break
             }
             match values[i].get_view("default") {
-                .Some(d) => entries.push((keys[i].clone(), d.to_owned())),
+                .Some(d) => entries.push(DefaultEntry { key: keys[i].clone(), value: d.to_owned() }),
                 .None => (),
             }
             continue(i + 1)
@@ -1823,7 +1850,7 @@ array: bool
                 break
             }
             match items[i].get_view("default") {
-                .Some(d) => entries.push((std.text.show(i), d.to_owned())),
+                .Some(d) => entries.push(DefaultEntry { key: std.text.show(i), value: d.to_owned() }),
                 .None => (),
             }
             continue(i + 1)
@@ -2095,7 +2122,7 @@ priv fn node_refs(root: Node) -> Vec<str> {
                 bajv.plan.Check.Ref { target } => out.push(target.clone()),
                 bajv.plan.Check.DynamicRef { static_target, .. } => out.push(static_target.clone()),
                 bajv.plan.Check.Properties { props } => for pair in props {
-                    for r in node_refs(pair.1) { out.push(r.clone()); continue() }
+                    for r in node_refs(pair.node) { out.push(r.clone()); continue() }
                     continue()
                 },
                 bajv.plan.Check.AdditionalProperties { behavior, .. }
@@ -2106,7 +2133,7 @@ priv fn node_refs(root: Node) -> Vec<str> {
                     _ => (),
                 },
                 bajv.plan.Check.PatternProperties { pairs, .. } => for pair in pairs {
-                    for r in node_refs(pair.1) { out.push(r.clone()); continue() }
+                    for r in node_refs(pair.node) { out.push(r.clone()); continue() }
                     continue()
                 },
                 bajv.plan.Check.ItemsTuple { items, .. } => for item in items {

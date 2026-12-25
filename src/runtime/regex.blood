@@ -9,14 +9,22 @@ pub struct InvalidPattern {
     pub message: str = "invalid pattern",
 }
 
+@derive(std.Json)
 pub struct Matcher {
     pub insts: Vec<Inst>,
 }
 
+@derive(Copy, std.Json)
+pub struct Range {
+    pub start: u32
+    pub end: u32
+}
+
+@derive(std.Json)
 pub enum Inst {
     Char { c: u32 }
     Any
-    Class { negated: bool, ranges: Vec<(u32, u32)> }
+    Class { negated: bool, ranges: Vec<Range> }
     AssertStart
     AssertEnd
     Split { a: u64, b: u64 }
@@ -70,7 +78,7 @@ pub enum Ast {
     Empty
     Char { c: u32 }
     Any
-    Class { negated: bool, ranges: Vec<(u32, u32)> }
+    Class { negated: bool, ranges: Vec<Range> }
     AssertStart
     AssertEnd
     Concat { items: Vec<Ast> }
@@ -132,12 +140,12 @@ priv fn hex_escape(mut p: Parser, count: u64) -> u32 fails { InvalidPattern } {
     value
 }
 
-priv fn word_ranges() -> Vec<(u32, u32)> {
-    [(48, 57), (65, 90), (95, 95), (97, 122)]
+priv fn word_ranges() -> Vec<Range> {
+    [Range { start: 48, end: 57 }, Range { start: 65, end: 90 }, Range { start: 95, end: 95 }, Range { start: 97, end: 122 }]
 }
 
-priv fn space_ranges() -> Vec<(u32, u32)> {
-    [(9, 13), (32, 32)]
+priv fn space_ranges() -> Vec<Range> {
+    [Range { start: 9, end: 13 }, Range { start: 32, end: 32 }]
 }
 
 priv fn escaped(mut p: Parser) -> Ast fails { InvalidPattern } {
@@ -146,10 +154,10 @@ priv fn escaped(mut p: Parser) -> Ast fails { InvalidPattern } {
         .None => fail InvalidPattern { message: "trailing backslash" },
     }
     if c == 100 {
-        return Ast.Class { negated: false, ranges: [(48, 57)] }
+        return Ast.Class { negated: false, ranges: [Range { start: 48, end: 57 }] }
     }
     if c == 68 {
-        return Ast.Class { negated: true, ranges: [(48, 57)] }
+        return Ast.Class { negated: true, ranges: [Range { start: 48, end: 57 }] }
     }
     if c == 119 {
         return Ast.Class { negated: false, ranges: word_ranges() }
@@ -210,7 +218,7 @@ priv fn parse_class(mut p: Parser) -> Ast fails { InvalidPattern } {
         negated = true
         p.pos += 1
     }
-    let ranges: Vec<(u32, u32)> = []
+    let ranges: Vec<Range> = []
     loop {
         let c = match peek(p) {
             .Some(x) => x,
@@ -230,9 +238,9 @@ priv fn parse_class(mut p: Parser) -> Ast fails { InvalidPattern } {
             if hi < lo {
                 fail InvalidPattern { message: "reversed class range" }
             }
-            ranges.push((lo, hi))
+            ranges.push(Range { start: lo, end: hi })
         } else {
-            ranges.push((lo, lo))
+            ranges.push(Range { start: lo, end: lo })
         }
         continue()
     }
@@ -449,9 +457,9 @@ priv fn emit(move ast: Ast, mut out: Vec<Inst>) {
     }
 }
 
-priv fn in_ranges(ranges: Vec<(u32, u32)>, c: u32) -> bool {
+priv fn in_ranges(ranges: Vec<Range>, c: u32) -> bool {
     for r in ranges {
-        if c >= r.0 && c <= r.1 {
+        if c >= r.start && c <= r.end {
             return true
         }
         continue()

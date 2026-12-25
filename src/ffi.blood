@@ -93,23 +93,32 @@ priv fn build_ajv(req: std.json.Value) -> bajv.core.Ajv {
     }
 }
 
-priv fn outcome_json(r: bajv.core.Outcome, options: bajv.types.Options) -> std.json.Value {
+priv fn outcome_json(
+r: bajv.core.Outcome,
+options: bajv.types.Options,
+include_data: bool,
+include_errors_text: bool
+) -> std.json.Value {
     let o = std.json.object()
     o.push("ok", std.json.Value.Bool { value: true })
     o.push("valid", std.json.Value.Bool { value: r.valid })
     if r.errors.is_empty() {
         o.push("errors", std.json.Value.Null)
     } else {
-        let arr: Vec<std.json.Value> = []
+        let arr: buf<std.json.Value> = std.buf.new<std.json.Value>()
         for e in r.errors {
-            arr.push(bajv.types.error_to_json(e, options))
+            std.buf.push(mut arr, bajv.types.error_to_json(e, options))
             continue()
         }
-        let error_field = std.json.Value.parse(std.json.encode(arr)) ?? std.json.Value.Null
+        let error_field = std.json.Value.List { items: arr }
         o.push("errors", error_field)
     }
-    o.push("errorsText", std.json.Value.Str { value: bajv.types.errors_text(r.errors, ", ", "data") })
-    o.push("data", r.data)
+    if include_errors_text {
+        o.push("errorsText", std.json.Value.Str { value: bajv.types.errors_text(r.errors, ", ", "data") })
+    }
+    if include_data {
+        o.push("data", r.data)
+    }
     o.finish()
 }
 
@@ -132,22 +141,60 @@ priv fn handle(req: std.json.Value) -> std.json.Value fails { bajv.types.Compile
         .None => std.json.Value.Null,
     }
     if op == "compile" {
-        let _ = bajv.core.compile(ajv, schema.clone())?
+        let validator = bajv.core.compile(ajv, schema.clone())?
+        let compiled_plan = if validator.options.jtd {
+            match validator.jtd {
+                .Some(plan) => std.json.encode(plan),
+                .None => "",
+            }
+        } else {
+            match validator.plan {
+                .Some(plan) => std.json.encode(plan),
+                .None => "",
+            }
+        }
         let o = std.json.object()
         o.push("ok", std.json.Value.Bool { value: true })
+        o.push("compiledPlan", std.json.Value.Str { value: compiled_plan })
         return o.finish()
     }
     if op == "validate" {
+        let omit_data = req.get_view("omitData") is .Some(v) && v.as_bool() == .Some(true)
+        let include_data = !omit_data
+        || ajv.options.coerce_types != bajv.types.CoerceTypes.Off
+        || ajv.options.use_defaults != bajv.types.UseDefaults.Off
+        || ajv.options.remove_additional != bajv.types.RemoveAdditional.Off
+        let omit_errors_text = req.get_view("omitErrorsText") is .Some(v) && v.as_bool() == .Some(true)
+        if req.get_view("compiledPlan") is .Some(std.json.Value.Str { value: encoded }) {
+            let r = if ajv.options.jtd {
+                let plan = try {
+                    std.json.decode<bajv.jtd.Plan>(encoded)?
+                } catch {
+                    std.json.Bad { .. } => fail bajv.types.CompileError.InvalidSchema { message: "invalid compiled JTD plan" },
+                }
+                let result = bajv.jtd.run(plan, data, ajv.options)
+                bajv.core.Outcome { valid: result.valid, errors: result.errors, data: result.data }
+            } else {
+                let plan = try {
+                    std.json.decode<bajv.plan.Plan>(encoded)?
+                } catch {
+                    std.json.Bad { .. } => fail bajv.types.CompileError.InvalidSchema { message: "invalid compiled JSON Schema plan" },
+                }
+                let result = bajv.interp.run(plan, data, ajv.options)
+                bajv.core.Outcome { valid: result.valid, errors: result.errors, data: result.data }
+            }
+            return outcome_json(r, ajv.options, include_data, !omit_errors_text)
+        }
         let r = if ajv.options.jtd {
             bajv.core.validate_jtd(ajv, schema, data)?
         } else {
             bajv.core.validate_data(ajv, schema, data)?
         }
-        return outcome_json(r, ajv.options)
+        return outcome_json(r, ajv.options, include_data, !omit_errors_text)
     }
     if op == "validateSchema" {
         let r = bajv.core.validate_schema(ajv, schema)?
-        return outcome_json(r, ajv.options)
+        return outcome_json(r, ajv.options, true, true)
     }
     if op == "serialize" {
         let text = bajv.core.serialize_jtd(ajv, schema, data)?

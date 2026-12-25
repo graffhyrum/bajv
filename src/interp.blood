@@ -374,7 +374,7 @@ move verbose_data: Option<std.json.Value>
 
 priv fn apply_defaults(
 mut frame: Frame,
-entries: Vec<(str, std.json.Value)>,
+entries: Vec<bajv.plan.DefaultEntry>,
 array: bool,
 move data: std.json.Value
 ) {
@@ -384,7 +384,7 @@ move data: std.json.Value
             break cur
         }
         let entry = entries[i].clone()
-        let idx = std.num.parse_u64(entry.0) ?? std.u64.MAX
+        let idx = std.num.parse_u64(entry.key) ?? std.u64.MAX
         let existing: Option<std.json.Value> = if array {
             if idx < cur.len() {
                 Option.Some(cur.at(idx) ?? std.json.Value.Null)
@@ -392,7 +392,7 @@ move data: std.json.Value
                 Option.None<std.json.Value>
             }
         } else {
-            match cur.get_view(entry.0) {
+            match cur.get_view(entry.key) {
                 .Some(v) => Option.Some(v.to_owned()),
                 .None => Option.None<std.json.Value>,
             }
@@ -403,9 +403,9 @@ move data: std.json.Value
         }
         let next = if replace {
             if array {
-                bajv.mutate.set_index(cur, idx, entry.1.clone())
+                bajv.mutate.set_index(cur, idx, entry.value.clone())
             } else {
-                bajv.mutate.set_key(cur, entry.0, entry.1.clone())
+                bajv.mutate.set_key(cur, entry.key, entry.value.clone())
             }
         } else {
             cur
@@ -726,9 +726,9 @@ data: std.json.Value
         }
         bajv.plan.Check.Properties { props } => {
             for pair in props {
-                if data.get_view(pair.0) is .Some(child) {
-                    frame.props.push(pair.0.clone())
-                    descend(mut frame, pair.0, pair.1, child)
+                if data.get_view(pair.key) is .Some(child) {
+                    frame.props.push(pair.key.clone())
+                    descend(mut frame, pair.key, pair.node, child)
                     if !frame.all_errors && !frame.errors.is_empty() {
                         break
                     }
@@ -1133,9 +1133,9 @@ data: std.json.Value
                     if i >= obj.0.len() {
                         break
                     }
-                    if bajv.runtime.regex.is_match(pair.0, obj.0[i]) {
+                    if bajv.runtime.regex.is_match(pair.matcher, obj.0[i]) {
                         frame.props.push(obj.0[i].clone())
-                        descend(mut frame, obj.0[i].clone(), pair.1, obj.1[i])
+                        descend(mut frame, obj.0[i].clone(), pair.node, obj.1[i])
                         if !frame.all_errors && !frame.errors.is_empty() {
                             break
                         }

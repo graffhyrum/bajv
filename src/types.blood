@@ -30,6 +30,7 @@ pub enum RemoveAdditional {
 }
 
 // A `$data` reference: `up` parent levels plus an optional decoded JSON pointer.
+@derive(std.Json)
 pub struct DataRef {
     pub up: u64
     pub pointer: Vec<str>

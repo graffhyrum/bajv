@@ -743,8 +743,61 @@ test "ffi dispatch handles json envelopes" {
     assert ver.get_view("ok") is .Some(v) && v.as_bool() == .Some(true)
     let ok = std.json.Value.parse(bajv.ffi.dispatch(r#"{"op":"validate","schema":{"type":"string"},"data":"hi"}"#))?
     assert ok.get_view("valid") is .Some(v) && v.as_bool() == .Some(true)
+    let bad = std.json.Value.parse(bajv.ffi.dispatch(r#"{"op":"validate","options":{"allErrors":true},"schema":{"required":["a","b"]},"data":{}}"#))?
+    assert bad.get_view("errors") is .Some(std.json.Value.List { items })
+    && items.len() == 2
+    && items[0].get_view("keyword") is .Some(v) && v.as_str() == .Some("required")
+    assert bad.get_view("errorsText").is_some()
+    let no_text = std.json.Value.parse(bajv.ffi.dispatch(r#"{"op":"validate","omitErrorsText":true,"schema":{"type":"string"},"data":1}"#))?
+    assert no_text.get_view("errorsText").is_none()
+    let schema_check = std.json.Value.parse(bajv.ffi.dispatch(r#"{"op":"validateSchema","schema":{"type":"bogus"}}"#))?
+    assert schema_check.get_view("errorsText").is_some()
+    let omitted = std.json.Value.parse(bajv.ffi.dispatch(r#"{"op":"validate","omitData":true,"schema":{"type":"object"},"data":{}}"#))?
+    assert omitted.get_view("valid") is .Some(v) && v.as_bool() == .Some(true)
+    assert omitted.get_view("data").is_none()
+    let coerced = std.json.Value.parse(bajv.ffi.dispatch(r#"{"op":"validate","omitData":true,"options":{"coerceTypes":true},"schema":{"type":"object","properties":{"value":{"type":"string"}}},"data":{"value":1}}"#))?
+    assert coerced.get_view("data") is .Some(std.json.Value.Object { keys, values })
+    && keys[0] == "value" && values[0].as_str() == .Some("1")
     let ser = std.json.Value.parse(bajv.ffi.dispatch(r#"{"op":"serialize","jtd":true,"schema":{"properties":{"a":{"type":"uint8"}}},"data":{"a":7,"b":9}}"#))?
     assert ser.get_view("serialized") is .Some(v) && v.as_str() == .Some(r#"{"a":7}"#)
     let bad = std.json.Value.parse(bajv.ffi.dispatch("not json"))?
     assert bad.get_view("ok") is .Some(v) && v.as_bool() == .Some(false)
+}
+
+test "ffi validates compiled plans for json schema and jtd" {
+    let compiled = std.json.Value.parse(bajv.ffi.dispatch(r#"{"op":"compile","schema":{"type":"string","pattern":"^a+$"}}"#))?
+    let json_plan = match compiled.get_view("compiledPlan") {
+        .Some(v) => v.as_str() ?? "",
+        .None => "",
+    }
+    assert !json_plan.is_empty()
+    let invalid_req = std.json.object()
+    invalid_req.push("op", std.json.Value.Str { value: "validate" })
+    invalid_req.push("compiledPlan", std.json.Value.Str { value: json_plan.clone() })
+    invalid_req.push("data", std.json.Value.Str { value: "b" })
+    let invalid = std.json.Value.parse(bajv.ffi.dispatch(std.json.encode(invalid_req.finish())))?
+    assert invalid.get_view("valid") is .Some(v) && v.as_bool() == .Some(false)
+    assert invalid.get_view("errors") is .Some(std.json.Value.List { items })
+    && items.len() == 1
+    && items[0].get_view("keyword") is .Some(v) && v.as_str() == .Some("pattern")
+    let valid_req = std.json.object()
+    valid_req.push("op", std.json.Value.Str { value: "validate" })
+    valid_req.push("compiledPlan", std.json.Value.Str { value: json_plan })
+    valid_req.push("data", std.json.Value.Str { value: "aaa" })
+    let valid = std.json.Value.parse(bajv.ffi.dispatch(std.json.encode(valid_req.finish())))?
+    assert valid.get_view("valid") is .Some(v) && v.as_bool() == .Some(true)
+
+    let compiled_jtd = std.json.Value.parse(bajv.ffi.dispatch(r#"{"op":"compile","jtd":true,"schema":{"type":"string"}}"#))?
+    let jtd_plan = match compiled_jtd.get_view("compiledPlan") {
+        .Some(v) => v.as_str() ?? "",
+        .None => "",
+    }
+    assert !jtd_plan.is_empty()
+    let jtd_req = std.json.object()
+    jtd_req.push("op", std.json.Value.Str { value: "validate" })
+    jtd_req.push("jtd", std.json.Value.Bool { value: true })
+    jtd_req.push("compiledPlan", std.json.Value.Str { value: jtd_plan })
+    jtd_req.push("data", std.json.Value.Str { value: "jtd" })
+    let jtd_result = std.json.Value.parse(bajv.ffi.dispatch(std.json.encode(jtd_req.finish())))?
+    assert jtd_result.get_view("valid") is .Some(v) && v.as_bool() == .Some(true)
 }

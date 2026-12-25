@@ -4,11 +4,13 @@ namespace bajv.jtd
 // Mirrors AJV 8.20.0 `ajv/dist/jtd`: root errSchemaPath is "" (not "#"),
 // JTD ErrorObject params/messages, RFC 3339 timestamps and integer bounds.
 
+@derive(std.Json)
 pub struct Plan {
     pub root: Node
     pub definitions: Map<str, Node>
 }
 
+@derive(std.Json)
 pub struct Node {
     pub form: Form
     pub nullable: bool = false
@@ -16,6 +18,12 @@ pub struct Node {
     pub discriminator_tag: str = ""
     pub schema_json: std.json.Value = std.json.Value.Null
     pub keyword_json: std.json.Value = std.json.Value.Null
+}
+
+@derive(std.Json)
+pub struct PropertyPlan {
+    pub key: str
+    pub node: Node
 }
 
 priv fn member(v: std.json.Value, key: str) -> std.json.Value {
@@ -33,6 +41,7 @@ priv fn member(v: std.json.Value, key: str) -> std.json.Value {
     }
 }
 
+@derive(std.Json)
 pub enum Form {
     Empty
     Type { name: str }
@@ -40,8 +49,8 @@ pub enum Form {
     Elements { item: Node }
     Properties {
         keyword: str
-        required: Vec<(str, Node)>
-        optional: Vec<(str, Node)>
+        required: Vec<PropertyPlan>
+        optional: Vec<PropertyPlan>
         additional: bool
         all_props: Vec<str>
     }
@@ -157,14 +166,14 @@ defs: Map<str, Node>
                 if i >= required.len() {
                     break
                 }
-                check_refs(required[i].1.clone(), defs)?
+                check_refs(required[i].node.clone(), defs)?
                 continue(i + 1)
             }
             loop (i: u64 = 0) {
                 if i >= optional.len() {
                     break
                 }
-                check_refs(optional[i].1.clone(), defs)?
+                check_refs(optional[i].node.clone(), defs)?
                 continue(i + 1)
             }
         },
@@ -366,8 +375,8 @@ depth: u64
         .Some(v) => match v.as_bool() { .Some(b) => b, .None => fail bajv.types.CompileError.InvalidSchema { message: "additionalProperties must be boolean" } },
         .None => false,
     }
-    let required: Vec<(str, Node)> = []
-    let optional: Vec<(str, Node)> = []
+    let required: Vec<PropertyPlan> = []
+    let optional: Vec<PropertyPlan> = []
     let all_props: Vec<str> = []
     let bases = [("properties", true), ("optionalProperties", false)]
     for (base, is_required) in bases {
@@ -387,9 +396,9 @@ depth: u64
                     let cp = bajv.resolve.join_fragment(bajv.resolve.join_fragment(path, base), p)
                     let child = compile_node(values[i].clone(), cp, defs, options, "", depth + 1)?
                     if is_required {
-                        required.push((p, child))
+                        required.push(PropertyPlan { key: p, node: child })
                     } else {
-                        optional.push((p, child))
+                        optional.push(PropertyPlan { key: p, node: child })
                     }
                 }
                 continue(i + 1)
@@ -677,8 +686,8 @@ priv fn validate_props(
 move frame: Frame,
 node: Node,
 keyword: str,
-required: Vec<(str, Node)>,
-optional: Vec<(str, Node)>,
+required: Vec<PropertyPlan>,
+optional: Vec<PropertyPlan>,
 additional: bool,
 all_props: Vec<str>,
 data: std.json.Value
@@ -687,7 +696,9 @@ data: std.json.Value
         if i >= required.len() || cur.stop {
             break cur
         }
-        let (p, child) = required[i].clone()
+        let property = required[i].clone()
+        let p = property.key
+        let child = property.node
         let cur = match data.get_view(p.clone()) {
             .Some(v) => {
                 let ip = bajv.resolve.join_pointer(cur.instance_path, p)
@@ -707,7 +718,9 @@ data: std.json.Value
         if i >= optional.len() || cur.stop {
             break cur
         }
-        let (p, child) = optional[i].clone()
+        let property = optional[i].clone()
+        let p = property.key
+        let child = property.node
         let cur = match data.get_view(p.clone()) {
             .Some(v) => {
                 let ip = bajv.resolve.join_pointer(cur.instance_path, p)
@@ -1139,8 +1152,8 @@ depth: u64
 
 priv fn serialize_props(
 plan: Plan,
-required: Vec<(str, Node)>,
-optional: Vec<(str, Node)>,
+required: Vec<PropertyPlan>,
+optional: Vec<PropertyPlan>,
 additional: bool,
 all_props: Vec<str>,
 data: std.json.Value,
@@ -1153,7 +1166,9 @@ depth: u64
         if i >= required.len() {
             break
         }
-        let (p, child) = required[i].clone()
+        let property = required[i].clone()
+        let p = property.key
+        let child = property.node
         if first {
             first = false
         } else {
@@ -1170,7 +1185,9 @@ depth: u64
         if i >= optional.len() {
             break
         }
-        let (p, child) = optional[i].clone()
+        let property = optional[i].clone()
+        let p = property.key
+        let child = property.node
         match data.get_view(p.clone()) {
             .Some(v) => {
                 if first {
@@ -1254,13 +1271,13 @@ priv fn has_timestamp(node: Node, defs: Map<str, Node>, depth: u64) -> bool {
         Form.Metadata { node: inner } => has_timestamp(inner, defs, depth + 1),
         Form.Properties { required, optional, .. } => {
             for i in 0..required.len() {
-                if has_timestamp(required[i].1.clone(), defs, depth + 1) {
+                if has_timestamp(required[i].node.clone(), defs, depth + 1) {
                     break true
                 }
                 continue()
             } else {
                 for i in 0..optional.len() {
-                    if has_timestamp(optional[i].1.clone(), defs, depth + 1) {
+                    if has_timestamp(optional[i].node.clone(), defs, depth + 1) {
                         break true
                     }
                     continue()

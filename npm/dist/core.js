@@ -142,6 +142,8 @@ class AjvCore {
     this._nativeKeywords = [];
     this._jsKeywords = new Map();
     this._validators = new Map();
+    this._compiled = new WeakMap();
+    this._compiledPrimitives = new Map();
     this._loading = Object.create(null);
     this._dialect = opts.dialect || "draft7";
     if (opts.formats && typeof opts.formats === "object") {
@@ -158,15 +160,16 @@ class AjvCore {
   }
 
   _baseReq(op, extra = {}) {
+    const registries = extra.compiledPlan === undefined;
     return Object.assign(
       {
         op,
-        options: serializeOptions(this.opts),
-        dialect: this._dialect,
-        jtd: Boolean(this.opts.jtd),
-        schemas: this.schemas,
-        formats: this._nativeFormats,
-        keywords: this._nativeKeywords,
+        options: extra.options === undefined ? serializeOptions(this.opts) : extra.options,
+        dialect: extra.dialect === undefined ? this._dialect : extra.dialect,
+        jtd: extra.jtd === undefined ? Boolean(this.opts.jtd) : extra.jtd,
+        schemas: registries ? this.schemas : undefined,
+        formats: registries ? this._nativeFormats : undefined,
+        keywords: registries ? this._nativeKeywords : undefined,
       },
       extra
     );
@@ -231,25 +234,43 @@ class AjvCore {
   }
 
   removeSchema(keyRef) {
-    if (keyRef === undefined) {
-      this.schemas = Object.create(null);
-      this.refs = Object.create(null);
-      this._validators.clear();
-      return this;
-    }
-    const key = typeof keyRef === "object" && keyRef !== null ? keyRef.$id || keyRef.id : keyRef;
-    if (typeof key === "string") {
-      delete this.schemas[key];
-      delete this.refs[key];
-      this._validators.delete(key);
-    } else if (keyRef instanceof RegExp) {
+    const evictCompiled = (schema) => {
+      if (schema !== null && (typeof schema === "object" || typeof schema === "function")) {
+        this._compiled.delete(schema);
+      } else {
+        this._compiledPrimitives.delete(schema);
+      }
+    };
+    if (keyRef instanceof RegExp) {
       for (const k of Object.keys(this.schemas)) {
         if (keyRef.test(k)) {
+          const schema = this.schemas[k];
+          if (schema !== undefined) evictCompiled(schema);
           delete this.schemas[k];
           delete this.refs[k];
           this._validators.delete(k);
         }
       }
+      return this;
+    }
+    if (keyRef === undefined) {
+      this.schemas = Object.create(null);
+      this.refs = Object.create(null);
+      this._validators.clear();
+      this._compiled = new WeakMap();
+      this._compiledPrimitives.clear();
+      return this;
+    }
+    if (keyRef !== null && (typeof keyRef === "object" || typeof keyRef === "function")) {
+      evictCompiled(keyRef);
+    }
+    const key = typeof keyRef === "object" && keyRef !== null ? keyRef.$id || keyRef.id : keyRef;
+    if (typeof key === "string") {
+      const schema = this.schemas[key];
+      if (schema !== undefined) evictCompiled(schema);
+      delete this.schemas[key];
+      delete this.refs[key];
+      this._validators.delete(key);
     }
     return this;
   }
@@ -309,14 +330,39 @@ class AjvCore {
   }
 
   compile(schema) {
+    const cache = schema !== null && (typeof schema === "object" || typeof schema === "function")
+      ? this._compiled
+      : this._compiledPrimitives;
+    if (cache.has(schema)) return cache.get(schema);
     const expanded = this._jsKeywords.size > 0 ? expandMacros(schema, this._jsKeywords) : schema;
     const isAsync = Boolean(schema && typeof schema === "object" && schema.$async === true);
     const nativeSchema = this._jsKeywords.size > 0 || isAsync ? this._stripJsKeywords(expanded) : expanded;
-    const compiled = invoke(this._baseReq("compile", { schema: nativeSchema }));
+    const compiledOptions = serializeOptions(this.opts);
+    const compiledDialect = this._dialect;
+    const compiledJtd = Boolean(this.opts.jtd);
+    const compiled = invoke(this._baseReq("compile", {
+      schema: nativeSchema,
+      options: compiledOptions,
+      dialect: compiledDialect,
+      jtd: compiledJtd,
+    }));
     if (!compiled.ok) throw toJsError(compiled.error);
     const self = this;
     const validateFn = function validate(data) {
-      const res = invoke(self._baseReq("validate", { schema: nativeSchema, data }));
+      const omitData = !(
+        compiledOptions.coerceTypes ||
+        compiledOptions.useDefaults ||
+        compiledOptions.removeAdditional
+      );
+      const res = invoke(self._baseReq("validate", {
+        compiledPlan: compiled.compiledPlan,
+        data,
+        omitData,
+        omitErrorsText: true,
+        options: compiledOptions,
+        dialect: compiledDialect,
+        jtd: compiledJtd,
+      }));
       if (!res.ok) throw toJsError(res.error);
       if (res.data !== undefined && data !== null && typeof data === "object") {
         applyInPlace(data, res.data);
@@ -328,7 +374,7 @@ class AjvCore {
         }
       }
       if (self._jsKeywords.size > 0 || self._jsFormats.size > 0) {
-        runJsChecks(expanded, data, self._jsKeywords, self._jsFormats, "", errs, self.opts);
+        runJsChecks(expanded, data, self._jsKeywords, self._jsFormats, "", errs, compiledOptions);
       }
       const valid = errs.length === 0;
       validateFn.errors = valid ? null : errs;
@@ -340,7 +386,8 @@ class AjvCore {
     validateFn.errors = null;
     validateFn.schema = schema;
     validateFn.$async = isAsync;
-    validateFn.source = { schema: nativeSchema, options: serializeOptions(this.opts), dialect: this._dialect };
+    validateFn.source = { schema: nativeSchema, options: serializeOptions(this.opts), dialect: compiledDialect };
+    cache.set(schema, validateFn);
     return validateFn;
   }
 
