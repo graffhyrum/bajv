@@ -1020,9 +1020,28 @@ data: std.json.Value
                     true
                 } else {
                     let res = x / divisor
-                    let text = std.text.show(res)
-                    let js_int = !text.contains("e") && !text.contains("E") && res % 1.0 == 0.0
-                    !js_int
+                    match frame.options.multiple_of_precision {
+                        .Some(prec) => {
+                            let rounded = if res >= 0.0 {
+                                (res + 0.5).floor()
+                            } else {
+                                (res - 0.5).ceil()
+                            }
+                            let diff = if rounded >= res { rounded - res } else { res - rounded }
+                            let tol = loop (k: u64 = 0, t: f64 = 1.0) {
+                                if k >= prec.to_u64() {
+                                    break t
+                                }
+                                continue(k + 1, t / 10.0)
+                            }
+                            diff > tol
+                        },
+                        .None => {
+                            let text = std.text.show(res)
+                            let js_int = !text.contains("e") && !text.contains("E") && res % 1.0 == 0.0
+                            !js_int
+                        },
+                    }
                 }
                 if bad {
                     let message = "must be multiple of ${number_text(divisor)}"
@@ -1313,6 +1332,75 @@ data: std.json.Value
                     verbose_data.clone(),
                     )
                 }
+            }
+        }
+        bajv.plan.Check.Discriminator {
+            schema_path,
+            tag_name,
+            mapping,
+            branches,
+            schema_json,
+        } => {
+            if !data.is_object() {
+                return
+            }
+            match data.get_view(tag_name.clone()) {
+                .None => {
+                    let params = std.json.object()
+                    params.push("error", std.json.Value.Str { value: "tag" })
+                    params.push("tag", std.json.Value.Str { value: tag_name.clone() })
+                    report_error(
+                    mut frame,
+                    schema_path.clone(),
+                    "discriminator",
+                    params.finish(),
+                    "tag \"${tag_name}\" must be string",
+                    .Some(schema_json.clone()),
+                    frame.parent_schema.clone(),
+                    verbose_data.clone(),
+                    )
+                },
+                .Some(tag_val) => match tag_val.as_str() {
+                    .None => {
+                        let params = std.json.object()
+                        params.push("error", std.json.Value.Str { value: "tag" })
+                        params.push("tag", std.json.Value.Str { value: tag_name.clone() })
+                        params.push("tagValue", tag_val.clone())
+                        report_error(
+                        mut frame,
+                        schema_path.clone(),
+                        "discriminator",
+                        params.finish(),
+                        "tag \"${tag_name}\" must be string",
+                        .Some(schema_json.clone()),
+                        frame.parent_schema.clone(),
+                        verbose_data.clone(),
+                        )
+                    },
+                    .Some(tag_str) => match mapping.lookup(tag_str.clone()) {
+                        .None => {
+                            let params = std.json.object()
+                            params.push("error", std.json.Value.Str { value: "mapping" })
+                            params.push("tag", std.json.Value.Str { value: tag_name.clone() })
+                            params.push("tagValue", std.json.Value.Str { value: tag_str.clone() })
+                            report_error(
+                            mut frame,
+                            schema_path.clone(),
+                            "discriminator",
+                            params.finish(),
+                            "value of tag \"${tag_name}\" must be in oneOf",
+                            .Some(schema_json.clone()),
+                            frame.parent_schema.clone(),
+                            verbose_data.clone(),
+                            )
+                        },
+                        .Some(idx) => {
+                            if idx < branches.len() {
+                                validate_node(mut frame, branches[idx].clone(), data)
+                            }
+                        },
+                    },
+                },
             }
         }
         bajv.plan.Check.Not { schema_path, node } => {

@@ -516,6 +516,13 @@ pub fn options_from_json(obj: std.json.Value) -> Options {
             o.special_numbers = s.clone()
         }
     }
+    if obj.get_view("multipleOfPrecision") is .Some(v) {
+        if v.as_f64() is .Some(n) {
+            if n >= 0.0 && n <= 255.0 {
+                o.multiple_of_precision = .Some(n.to_u64().to_u8())
+            }
+        }
+    }
     if flag_in(obj, "ownProperties", "own_properties") is .Some(b) {
         o.own_properties = b
     }

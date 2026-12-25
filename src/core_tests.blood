@@ -717,3 +717,23 @@ test "jtd discriminator and invalid meta schema" {
     }
     assert bad_compiled
 }
+
+test "discriminator keyword and multipleOfPrecision" {
+    let opts = bajv.types.options_from_json(std.json.Value.parse(r#"{"discriminator":true,"allErrors":true,"multipleOfPrecision":2}"#)?)
+    let ajv = bajv.core.new_ajv(opts)
+    let schema = std.json.Value.parse(r#"{"type":"object","discriminator":{"propertyName":"foo"},"oneOf":[{"properties":{"foo":{"const":"x"},"a":{"type":"string"}},"required":["foo","a"]},{"properties":{"foo":{"enum":["y","z"]},"b":{"type":"string"}},"required":["foo","b"]}]}"#)?
+    assert bajv.core.validate_data(ajv, schema, std.json.Value.parse(r#"{"foo":"x","a":"ok"}"#)?)?.valid
+    assert bajv.core.validate_data(ajv, schema, std.json.Value.parse(r#"{"foo":"z","b":"ok"}"#)?)?.valid
+    let missing_tag = bajv.core.validate_data(ajv, schema, std.json.Value.parse("{}")?)?
+    assert !missing_tag.valid
+    assert missing_tag.errors[0].keyword == "discriminator"
+    let bad_map = bajv.core.validate_data(ajv, schema, std.json.Value.parse(r#"{"foo":"bar"}"#)?)?
+    assert !bad_map.valid
+    assert bad_map.errors[0].keyword == "discriminator"
+    let branch_fail = bajv.core.validate_data(ajv, schema, std.json.Value.parse(r#"{"foo":"x","b":"no"}"#)?)?
+    assert !branch_fail.valid
+    assert branch_fail.errors[0].keyword == "required"
+    assert branch_fail.errors[0].schemaPath == "#/oneOf/0/required"
+    let mult = std.json.Value.parse(r#"{"type":"number","multipleOf":0.1}"#)?
+    assert bajv.core.validate_data(ajv, mult, std.json.Value.parse("0.3")?)?.valid
+}

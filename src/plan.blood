@@ -248,6 +248,13 @@ pub enum Check {
     },
     AllOf { branches: Vec<Node> },
     Union { schema_path: str, keyword: str, branches: Vec<Node> },
+    Discriminator {
+        schema_path: str
+        tag_name: str
+        mapping: Map<str, u64>
+        branches: Vec<Node>
+        schema_json: std.json.Value
+    },
     Not { schema_path: str, node: Node },
     If { condition: Node, then_branch: Option<Node>, else_branch: Option<Node> },
     Dependencies { schema_path: str, keyword: str, deps: Vec<Dependency> },
@@ -312,6 +319,7 @@ priv fn check_order(dialect: bajv.types.Dialect) -> Vec<str> {
     "not",
     "anyOf",
     "oneOf",
+    "discriminator",
     "allOf",
     "if",
     "maximum",
@@ -1328,6 +1336,169 @@ schema_path: str,
     Check.Dependencies { schema_path: base, keyword: "dependencies", deps }
 }
 
+priv fn disc_has_required(sch: std.json.Value, tag_name: str) -> bool {
+    match sch.get_view("required") {
+        .Some(std.json.Value.List { items }) => loop (i: u64 = 0) {
+            if i >= items.len() {
+                break false
+            }
+            if items[i].as_str() == .Some(tag_name.clone()) {
+                break true
+            }
+            continue(i + 1)
+        },
+        _ => false,
+    }
+}
+
+priv fn disc_add_mappings(
+mut mapping: Map<str, u64>,
+prop_sch: std.json.Value,
+tag_name: str,
+branch_idx: u64
+) fails { bajv.types.CompileError } {
+    if prop_sch.get_view("const") is .Some(c) {
+        match c.as_str() {
+            .Some(s) => {
+                if mapping.contains(s.clone()) {
+                    fail bajv.types.CompileError.InvalidSchema {
+                        message: "discriminator: tag \"${s}\" has duplicate mapping",
+                    }
+                }
+                mapping.insert(s.clone(), branch_idx)
+            },
+            .None => fail bajv.types.CompileError.InvalidSchema {
+                message: "discriminator: mapping value must be string",
+            },
+        }
+        return
+    }
+    match prop_sch.get_view("enum") {
+        .Some(std.json.Value.List { items }) => {
+            if items.len() == 0 {
+                fail bajv.types.CompileError.InvalidSchema {
+                    message: "discriminator: \"properties/${tag_name}\" enum must not be empty",
+                }
+            }
+            loop (i: u64 = 0) {
+                if i >= items.len() {
+                    break
+                }
+                match items[i].as_str() {
+                    .Some(s) => {
+                        if mapping.contains(s.clone()) {
+                            fail bajv.types.CompileError.InvalidSchema {
+                                message: "discriminator: tag \"${s}\" has duplicate mapping",
+                            }
+                        }
+                        mapping.insert(s.clone(), branch_idx)
+                    },
+                    .None => fail bajv.types.CompileError.InvalidSchema {
+                        message: "discriminator: mapping value must be string",
+                    },
+                }
+                continue(i + 1)
+            }
+        },
+        _ => fail bajv.types.CompileError.InvalidSchema {
+            message: "discriminator: \"properties/${tag_name}\" must have \"const\" or \"enum\"",
+        },
+    }
+}
+
+priv fn disc_resolve_branch(env: Env, sch: std.json.Value) -> std.json.Value fails { bajv.types.CompileError } {
+    let ref_val = sch.get_view("$$ref")
+    if ref_val is .Some(rv) {
+        if rv.as_str() is .Some(target) {
+            let resolved = bajv.resolve.resolve_ref(env.index, env.base, target)
+            match resolved {
+                .Some(key) => match env.index.lookup(key) {
+                    .Some(rt) => return rt.schema,
+                    .None => fail bajv.types.CompileError.MissingRef { target: target.clone() },
+                },
+                .None => fail bajv.types.CompileError.MissingRef { target: target.clone() },
+            }
+        }
+    }
+    sch.clone()
+}
+
+priv fn compile_discriminator(
+env: Env,
+v: std.json.Value,
+parent: std.json.Value,
+schema_path: str
+) -> Check fails { bajv.types.CompileError } {
+    if !env.options.discriminator {
+        fail bajv.types.CompileError.InvalidSchema {
+            message: "discriminator: requires discriminator option",
+        }
+    }
+    let tag_name = match v.get_view("propertyName") {
+        .Some(t) => match t.as_str() {
+            .Some(s) => s.clone(),
+            .None => fail bajv.types.CompileError.InvalidSchema {
+                message: "discriminator: requires propertyName",
+            },
+        },
+        .None => fail bajv.types.CompileError.InvalidSchema {
+            message: "discriminator: requires propertyName",
+        },
+    }
+    if v.get_view("mapping").is_some() {
+        fail bajv.types.CompileError.InvalidSchema {
+            message: "discriminator: mapping is not supported",
+        }
+    }
+    let one_of = match parent.get_view("oneOf") {
+        .Some(o) if o.is_array() => o.clone(),
+        _ => fail bajv.types.CompileError.InvalidSchema {
+            message: "discriminator: requires oneOf keyword",
+        },
+    }
+    let top_req = disc_has_required(parent, tag_name)
+    let mapping = Map.new<str, u64>()
+    let tag_required = true
+    match one_of {
+        std.json.Value.List { items } => loop (i: u64 = 0) {
+            if i >= items.len() {
+                break
+            }
+            let sch = disc_resolve_branch(env, items[i].clone())?
+            let prop_sch = match sch.get_view("properties") {
+                .Some(ps) => match ps.get_view(tag_name) {
+                    .Some(p) if p.is_object() => p.clone(),
+                    _ => fail bajv.types.CompileError.InvalidSchema {
+                        message: "discriminator: oneOf subschemas (or referenced schemas) must have \"properties/${tag_name}\"",
+                    },
+                },
+                .None => fail bajv.types.CompileError.InvalidSchema {
+                    message: "discriminator: oneOf subschemas (or referenced schemas) must have \"properties/${tag_name}\"",
+                },
+            }
+            if !(top_req || disc_has_required(sch, tag_name)) {
+                tag_required = false
+            }
+            disc_add_mappings(mut mapping, prop_sch, tag_name, i)?
+            continue(i + 1)
+        },
+        _ => (),
+    }
+    if !tag_required {
+        fail bajv.types.CompileError.InvalidSchema {
+            message: "discriminator: \"${tag_name}\" must be required",
+        }
+    }
+    let branches = compile_branches(env, one_of.to_owned(), schema_path, "oneOf")?
+    Check.Discriminator {
+        schema_path: bajv.resolve.join_fragment(schema_path, "discriminator"),
+        tag_name,
+        mapping,
+        branches,
+        schema_json: v.clone(),
+    }
+}
+
 priv fn compile_check(
 env: Env,
 key: str,
@@ -1570,6 +1741,12 @@ defined: Vec<str>,
             schema_path: bajv.resolve.join_fragment(schema_path, "not"),
             node: compile_single(env, move v, schema_path, "not")?,
         }
+    }
+    if key == "discriminator" {
+        return compile_discriminator(env, v, parent, schema_path)?
+    }
+    if key == "oneOf" && env.options.discriminator && parent.get_view("discriminator").is_some() {
+        return Check.Noop
     }
     if key == "anyOf" || key == "oneOf" {
         let branches = compile_branches(env, move v, schema_path, key)?
