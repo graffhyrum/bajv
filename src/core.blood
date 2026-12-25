@@ -1,22 +1,61 @@
 namespace bajv.core
 
-// AJV Validator seam: owns options, schema/format registries, compiled plans
-// and the errors from the last validation.
+// Public Ajv seam: owns options, schema/format/keyword registries, compiled
+// plans, and the result of the last validation.
 
 pub struct Ajv {
     pub options: bajv.types.Options
     pub root_schemas: Map<str, std.json.Value>
     pub formats: Map<str, str>
-    pub keywords: Vec<str>
+    pub keywords: Map<str, bajv.types.KeywordDef>
+    pub errors: Vec<bajv.types.ErrorObject>
+}
+
+pub struct Outcome {
+    pub valid: bool
+    pub errors: Vec<bajv.types.ErrorObject>
+    pub data: std.json.Value
+}
+
+pub struct Validator {
+    pub root: std.json.Value
+    pub options: bajv.types.Options
+    pub plan: bajv.plan.Plan
     pub errors: Vec<bajv.types.ErrorObject>
 }
 
 pub fn new_ajv(options: bajv.types.Options) -> Ajv {
+    let schemas = Map.new<str, std.json.Value>()
+    let skeys = options.schemas.keys_view()
+    loop (i: u64 = 0) {
+        if i >= skeys.len() {
+            break
+        }
+        let key = skeys[i].clone()
+        let value = options.schemas.lookup(key.clone()) ?? std.json.Value.Null
+        schemas.insert(key, value)
+        continue(i + 1)
+    }
+    let keywords = Map.new<str, bajv.types.KeywordDef>()
+    for text in options.keywords {
+        match try {
+            Option.Some(bajv.types.keyword_def_from_json(std.json.Value.parse(text)?)?)
+        } catch {
+            std.json.Bad { .. } => Option.None<bajv.types.KeywordDef>,
+            bajv.types.CompileError.InvalidSchema { .. } => Option.None<bajv.types.KeywordDef>,
+            bajv.types.CompileError.Unsupported { .. } => Option.None<bajv.types.KeywordDef>,
+            bajv.types.CompileError.MissingRef { .. } => Option.None<bajv.types.KeywordDef>,
+        } {
+            .Some(def) => keywords.insert(def.keyword.clone(), def),
+            .None => (),
+        }
+        continue()
+    }
     Ajv {
         options: options.clone(),
-        root_schemas: Map.new<str, std.json.Value>(),
+        root_schemas: schemas,
         formats: options.formats.clone(),
-        keywords: [],
+        keywords,
         errors: [],
     }
 }
@@ -32,21 +71,87 @@ move definition: str
 
 pub fn add_schema(
 move ajv: Ajv,
-move key: str,
-move schema: std.json.Value
+key: str,
+schema: std.json.Value
 ) -> Ajv {
-    ajv.root_schemas.insert(key, schema)
+    let name = if key.is_empty() {
+        match schema.get_view("$$id") {
+            .Some(v) => v.as_str() ?? "",
+            .None => "",
+        }
+    } else {
+        key
+    }
+    ajv.root_schemas.insert(name, schema.clone())
     ajv
 }
 
-pub fn compile_error_json(err: bajv.types.CompileError) -> std.json.Value {
-    let (kind, message) = match err {
-        bajv.types.CompileError.InvalidSchema { message } => ("Error", message.clone()),
-        bajv.types.CompileError.Unsupported { keyword } =>
-        ("UnsupportedKeywordError", "unsupported keyword: ${keyword}"),
-        bajv.types.CompileError.MissingRef { target } =>
-        ("MissingRefError", "can't resolve reference ${target}"),
+pub fn get_schema(
+ajv: Ajv,
+key: str
+) -> Option<Validator> fails { bajv.types.CompileError } {
+    if !ajv.root_schemas.contains(key.clone()) {
+        let normalized = strip_fragment(key)
+        if !ajv.root_schemas.contains(normalized.clone()) {
+            return .None
+        }
+        let schema = ajv.root_schemas.lookup(normalized) ?? std.json.Value.Null
+        return .Some(compile(ajv, schema)?)
     }
+    let schema = ajv.root_schemas.lookup(key) ?? std.json.Value.Null
+    .Some(compile(ajv, schema)?)
+}
+
+pub fn remove_schema(
+move ajv: Ajv,
+key: str
+) -> Ajv {
+    ajv.root_schemas.remove(key)
+    ajv
+}
+
+pub fn add_keyword(
+move ajv: Ajv,
+def: std.json.Value
+) -> Ajv fails { bajv.types.CompileError } {
+    let parsed = bajv.types.keyword_def_from_json(def)?
+    if ajv.keywords.contains(parsed.keyword.clone()) || bajv.plan.is_known_keyword(parsed.keyword) {
+        fail bajv.types.CompileError.InvalidSchema {
+            message: "Keyword ${parsed.keyword} is already defined",
+        }
+    }
+    ajv.keywords.insert(parsed.keyword.clone(), parsed)
+    ajv
+}
+
+pub fn add_vocabulary(
+move ajv: Ajv,
+defs: std.json.Value
+) -> Ajv fails { bajv.types.CompileError } {
+    if !defs.is_array() {
+        fail bajv.types.CompileError.InvalidSchema {
+            message: "addVocabulary: definitions must be array",
+        }
+    }
+    loop (i: u64 = 0, cur: Ajv = move ajv) {
+        if i >= defs.len() {
+            break cur
+        }
+        let next = add_keyword(move cur, defs.at(i) ?? std.json.Value.Null)?
+        continue(i + 1, next)
+    }
+}
+
+pub fn compile_error_json(err: bajv.types.CompileError) -> std.json.Value {
+    match err {
+        bajv.types.CompileError.MissingRef { target } => missing_ref_details(target.clone()),
+        bajv.types.CompileError.InvalidSchema { message } => error_json("Error", message.clone()),
+        bajv.types.CompileError.Unsupported { keyword } =>
+        error_json("UnsupportedKeywordError", "unsupported keyword: ${keyword}"),
+    }
+}
+
+priv fn error_json(move kind: str, move message: str) -> std.json.Value {
     let out = std.json.object()
     out.push("ok", std.json.Value.Bool { value: false })
     out.push("kind", std.json.Value.Str { value: kind })
@@ -54,11 +159,18 @@ pub fn compile_error_json(err: bajv.types.CompileError) -> std.json.Value {
     out.finish()
 }
 
-pub struct Validator {
-    pub root: std.json.Value
-    pub options: bajv.types.Options
-    pub plan: bajv.plan.Plan
-    pub errors: Vec<bajv.types.ErrorObject>
+pub fn missing_ref_details(move target: str) -> std.json.Value {
+    let base = strip_fragment(target)
+    let missing_schema = if base.is_empty() { "#" } else { base.clone() }
+    let message = "can't resolve reference ${target} from id #"
+    bajv.types.missing_ref_error_json(move target, move missing_schema, move message)
+}
+
+priv fn strip_fragment(uri: str) -> str {
+    match bajv.types.find_or(uri, "#") {
+        .Some(i) => uri[0..i].clone(),
+        .None => uri.clone(),
+    }
 }
 
 priv fn dialect_from_uri(uri: str) -> Option<bajv.types.Dialect> {
@@ -68,7 +180,7 @@ priv fn dialect_from_uri(uri: str) -> Option<bajv.types.Dialect> {
     if uri == "https://json-schema.org/draft/2019-09/schema" {
         return .Some(bajv.types.Dialect.Draft2019)
     }
-    if uri == "https://json-schema.org/draft/2020-12/schema" {
+    if uri == "https://json-schema.org/draft/2020-12/schema" || uri == "http://json-schema.org/schema" {
         return .Some(bajv.types.Dialect.Draft2020)
     }
     .None
@@ -108,6 +220,14 @@ ajv: Ajv,
 move schema: std.json.Value
 ) -> Validator fails { bajv.types.CompileError } {
     let options = ajv.options.clone()
+    if options.use_defaults != bajv.types.UseDefaults.Off && options.strict_schema
+    && !options.strict_schema_log
+    && schema.get_view("default").is_some()
+    && schema.get_view("$$schema").is_none() {
+        fail bajv.types.CompileError.InvalidSchema {
+            message: "strict mode: default is ignored in the schema root",
+        }
+    }
     options.dialect = select_dialect(ajv, schema)?
     let root = schema.clone()
     let plan = bajv.plan.compile(
@@ -117,6 +237,7 @@ move schema: std.json.Value
     options,
     ajv.root_schemas,
     ajv.formats,
+    ajv.keywords,
     )?
     Validator {
         root,
@@ -128,20 +249,125 @@ move schema: std.json.Value
 
 // `validator.errors` is empty on success, matching AJV's `null` `validate.errors`.
 pub fn validate(mut validator: Validator, data: std.json.Value) -> bool {
-    let errors = bajv.interp.run(validator.plan, data, validator.options)
-    validator.errors = errors
-    validator.errors.is_empty()
+    let outcome = bajv.interp.run(validator.plan, data, validator.options)
+    validator.errors = outcome.errors
+    outcome.valid
 }
 
-pub fn validate_schema(
-mut ajv: Ajv,
+pub fn validate_outcome(
+mut validator: Validator,
+data: std.json.Value
+) -> Outcome {
+    let result = bajv.interp.run(validator.plan, data, validator.options)
+    validator.errors = result.errors.clone()
+    Outcome { valid: result.valid, errors: result.errors, data: result.data }
+}
+
+// Compile a schema and validate data against it (AJV `validate(schema, data)`).
+pub fn validate_data(
+ajv: Ajv,
 schema: std.json.Value,
 data: std.json.Value
-) -> bool fails { bajv.types.CompileError } {
+) -> Outcome fails { bajv.types.CompileError } {
     let validator = compile(ajv, schema.clone())?
-    let valid = validate(mut validator, data)
-    ajv.errors = validator.errors
-    valid
+    validate_outcome(mut validator, data)
+}
+
+// AJV `validateSchema(schema)`: validates a schema against its meta-schema.
+pub fn validate_schema(
+ajv: Ajv,
+schema: std.json.Value
+) -> Outcome fails { bajv.types.CompileError } {
+    if schema.is_bool() {
+        return Outcome { valid: true, errors: [], data: schema.clone() }
+    }
+    match schema.get_view("$$schema") {
+        .Some(v) => match v.as_str() {
+            .Some(s) => {
+                if dialect_from_uri(s).is_none() && !ajv.root_schemas.contains(s.clone()) {
+                    fail bajv.types.CompileError.InvalidSchema {
+                        message: "no schema with key or ref \"${s}\"",
+                    }
+                }
+            },
+            .None => fail bajv.types.CompileError.InvalidSchema {
+                message: "$$schema must be a string",
+            },
+        },
+        .None => (),
+    }
+    let dialect = select_dialect(ajv, schema)?
+    let meta = bajv.resolve.meta_schema(dialect)
+    let meta_ajv = Ajv {
+        options: bajv.types.Options {
+            dialect,
+            strict_schema: false,
+            strict_schema_log: false,
+            strict_types: false,
+            strict_tuples: false,
+            strict_numbers: false,
+            validate_formats: false,
+            formats: ajv.formats.clone(),
+            ..ajv.options.clone()
+        },
+        root_schemas: ajv.root_schemas.clone(),
+        formats: ajv.formats.clone(),
+        keywords: Map.new<str, bajv.types.KeywordDef>(),
+        errors: [],
+    }
+    validate_data(meta_ajv, meta, schema)?
+}
+
+pub fn errors_text(
+ajv: Ajv,
+separator: str,
+data_var: str
+) -> str {
+    bajv.types.errors_text(ajv.errors, separator, data_var)
+}
+
+// Synchronous host bridge for AJV `compileAsync`: the JS shim awaits
+// `loadSchema(uri)` promises and passes the resolved schemas here, where they
+// are registered before compilation. Blood core has no Promises of its own.
+pub fn compile_async(
+move ajv: Ajv,
+schema: std.json.Value,
+loaded: Map<str, std.json.Value>
+) -> Validator fails { bajv.types.CompileError } {
+    let keys = loaded.keys_view()
+    let current = loop (i: u64 = 0, cur: Ajv = move ajv) {
+        if i >= keys.len() {
+            break cur
+        }
+        let key = keys[i].clone()
+        let sch = loaded.lookup(key.clone()) ?? std.json.Value.Null
+        let next = add_schema(move cur, key, sch)
+        continue(i + 1, next)
+    }
+    loop (attempt: u64 = 0, cur: Ajv = move current) {
+        let compiled = try {
+            Result.Ok<bajv.core.Validator, bajv.types.CompileError>(compile(cur, schema.clone())?)
+        } catch {
+            err => Result.Err<bajv.core.Validator, bajv.types.CompileError>(err)
+        }
+        match compiled {
+            .Ok(v) => break v,
+            .Err(bajv.types.CompileError.MissingRef { target }) => {
+                let target = target.clone()
+                if attempt >= 16 {
+                    fail bajv.types.CompileError.MissingRef { target: move target }
+                }
+                let base = strip_fragment(target)
+                if base.is_empty() || !loaded.contains(base.clone()) {
+                    fail bajv.types.CompileError.MissingRef { target: move target }
+                }
+                let sch = loaded.lookup(base.clone()) ?? std.json.Value.Null
+                let next = add_schema(move cur, base, sch)
+                continue(attempt + 1, next)
+            },
+            .Err(err) => fail err,
+        }
+    }
 }
 
 test "compile_error_json maps AJV error kinds" {

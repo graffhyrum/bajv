@@ -562,6 +562,22 @@ pub fn raw_id_duplicates(schema: std.json.Value) -> Vec<str> {
     dups
 }
 
+pub fn meta_schema(dialect: bajv.types.Dialect) -> std.json.Value {
+    if dialect == bajv.types.Dialect.Draft2019 {
+        match (std.json.Value.parse(META_2019_BUNDLE) ?? std.json.Value.Null).get_view("https://json-schema.org/draft/2019-09/schema") {
+            .Some(v) => v.to_owned(),
+            .None => std.json.Value.Null,
+        }
+    } else if dialect == bajv.types.Dialect.Draft2020 {
+        match (std.json.Value.parse(META_2020_BUNDLE) ?? std.json.Value.Null).get_view("https://json-schema.org/draft/2020-12/schema") {
+            .Some(v) => v.to_owned(),
+            .None => std.json.Value.Null,
+        }
+    } else {
+        std.json.Value.parse(DRAFT7_META) ?? std.json.Value.Null
+    }
+}
+
 pub fn build_index(
 root: std.json.Value,
 dialect: bajv.types.Dialect,

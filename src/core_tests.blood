@@ -257,7 +257,7 @@ test "verbose and messages options" {
     assert v.errors[0].schema == .Some(std.json.Value.Str { value: "number" })
     assert v.errors[0].data == .Some(std.json.Value.Str { value: "x" })
     assert bajv.types.error_to_json(v.errors[0], options).encode()
-    == r##"{"instancePath":"","schemaPath":"#/type","keyword":"type","params":{"type":"number"},"message":"must be number","schema":"number","data":"x"}"##
+    == r##"{"instancePath":"","schemaPath":"#/type","keyword":"type","params":{"type":"number"},"message":"must be number","schema":"number","parentSchema":{"type":"number"},"data":"x"}"##
     let quiet = bajv.types.Options {}
     quiet.messages = false
     let ajv = bajv.core.new_ajv(quiet)
@@ -268,16 +268,18 @@ test "verbose and messages options" {
     == r##"{"instancePath":"","schemaPath":"#/type","keyword":"type","params":{"type":"number"}}"##
 }
 
-test "ajv validate_schema keeps errors and errors_text" {
+test "ajv validate_data keeps errors and errors_text" {
     let ajv = bajv.core.new_ajv(bajv.types.Options {})
-    assert bajv.core.validate_schema(mut ajv, std.json.Value.parse("true")?, std.json.Value.parse("1")?)?
+    let ok = bajv.core.validate_data(ajv, std.json.Value.parse("true")?, std.json.Value.parse("1")?)?
+    assert ok.valid
     let ajv = bajv.core.new_ajv(bajv.types.Options {})
-    assert !bajv.core.validate_schema(
-    mut ajv,
+    let bad = bajv.core.validate_data(
+    ajv,
     std.json.Value.parse(r#"{"minimum":5}"#)?,
     std.json.Value.parse("2")?,
     )?
-    assert bajv.types.errors_text(ajv.errors, ", ", "data") == "data must be >= 5"
+    assert !bad.valid
+    assert bajv.types.errors_text(bad.errors, ", ", "data") == "data must be >= 5"
 }
 
 test "registered formats and schemas" {
@@ -567,4 +569,117 @@ test "strict schema and strict types errors" {
         std.json.Bad { .. } => "unexpected compile error",
     }
     assert err == "strict mode: missing type \"object\" for keyword \"minProperties\" at \"#\" (strictTypes)"
+}
+
+test "coerceTypes mutates nested data" {
+    let opts = bajv.types.options_from_json(std.json.Value.parse(r#"{"coerceTypes":"array"}"#)?)
+    let ajv = bajv.core.new_ajv(opts)
+    let r = bajv.core.validate_data(
+    ajv,
+    std.json.Value.parse(r#"{"properties":{"x":{"type":"number"},"y":{"type":"string"}}}"#)?,
+    std.json.Value.parse(r#"{"x":["2"],"y":[3]}"#)?,
+    )?
+    assert r.valid
+    assert std.json.encode(r.data) == r#"{"x":2,"y":"3"}"#
+}
+
+test "useDefaults and removeAdditional mutate data" {
+    let opts = bajv.types.options_from_json(std.json.Value.parse(r#"{"useDefaults":"empty","removeAdditional":"all"}"#)?)
+    let ajv = bajv.core.new_ajv(opts)
+    let r = bajv.core.validate_data(
+    ajv,
+    std.json.Value.parse(r#"{"properties":{"a":{"default":1},"b":{"default":"x"}}}"#)?,
+    std.json.Value.parse(r#"{"a":"","extra":true}"#)?,
+    )?
+    assert r.valid
+    assert std.json.encode(r.data) == r#"{"a":1,"b":"x"}"#
+}
+
+test "messages off reports undefined text" {
+    let opts = bajv.types.options_from_json(std.json.Value.parse(r#"{"messages":false}"#)?)
+    let ajv = bajv.core.new_ajv(opts)
+    let r = bajv.core.validate_data(ajv, std.json.Value.parse(r#"{"minimum":2}"#)?, std.json.Value.parse("1")?)?
+    assert !r.valid
+    assert bajv.types.errors_text(r.errors, ", ", "data") == "data undefined"
+}
+
+test "$data minimum checks resolved value" {
+    let opts = bajv.types.options_from_json(std.json.Value.parse(r#"{"$data":true}"#)?)
+    let ajv = bajv.core.new_ajv(opts)
+    let schema = std.json.Value.parse(r#"{"properties":{"x":{"minimum":{"$data":"1/limit"}}}}"#)?
+    let bad = bajv.core.validate_data(ajv, schema.clone(), std.json.Value.parse(r#"{"limit":5,"x":2}"#)?)?
+    assert !bad.valid
+    assert bad.errors[0].instancePath == "/x"
+    assert bad.errors[0].keyword == "minimum"
+    let ok = bajv.core.validate_data(ajv, schema, std.json.Value.parse(r#"{"limit":5,"x":7}"#)?)?
+    assert ok.valid
+}
+
+test "$data required bad type emits keyword error" {
+    let opts = bajv.types.options_from_json(std.json.Value.parse(r#"{"$data":true}"#)?)
+    let ajv = bajv.core.new_ajv(opts)
+    let r = bajv.core.validate_data(
+    ajv,
+    std.json.Value.parse(r#"{"required":{"$data":"0/req"}}"#)?,
+    std.json.Value.parse(r#"{"req":"nope"}"#)?,
+    )?
+    assert !r.valid
+    assert r.errors[0].message == .Some("\"required\" keyword must be array ($$data)")
+}
+
+test "addSchema getSchema removeSchema" {
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
+    let ajv = bajv.core.add_schema(ajv, "//foo", std.json.Value.parse(r#"{"type":"number"}"#)?)
+    match bajv.core.get_schema(ajv, "//foo")? {
+        .Some(v) => {
+            let ok = bajv.core.validate(mut v, std.json.Value.parse("2")?)
+            assert ok
+        },
+        .None => assert false,
+    }
+    let ajv = bajv.core.remove_schema(move ajv, "//foo")
+    assert bajv.core.get_schema(ajv, "//foo")?.is_none()
+}
+
+test "errorsText and validateSchema" {
+    let opts = bajv.types.options_from_json(std.json.Value.parse(r#"{"allErrors":true}"#)?)
+    let ajv = bajv.core.new_ajv(opts)
+    let r = bajv.core.validate_data(ajv, std.json.Value.parse(r#"{"required":["a","b"]}"#)?, std.json.Value.parse("{}")?)?
+    let state = bajv.core.Ajv { errors: r.errors.clone(), ..ajv.clone() }
+    assert bajv.core.errors_text(state, "; ", "obj") == "obj must have required property 'a'; obj must have required property 'b'"
+    let ok = bajv.core.validate_schema(ajv, std.json.Value.parse(r#"{"type":"number"}"#)?)?
+    assert ok.valid
+    let bad = bajv.core.validate_schema(ajv, std.json.Value.parse(r#"{"type":"bogus"}"#)?)?
+    assert !bad.valid
+}
+
+test "addKeyword validate macro and addVocabulary" {
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
+    let ajv = bajv.core.add_keyword(ajv, std.json.Value.parse(r#"{"keyword":"even","validate":"even"}"#)?)?
+    let r = bajv.core.validate_data(ajv, std.json.Value.parse(r#"{"even":true}"#)?, std.json.Value.parse("3")?)?
+    assert !r.valid
+    assert r.errors[0].keyword == "even"
+    let ajv = bajv.core.add_vocabulary(
+    move ajv,
+    std.json.Value.parse(r#"[{"keyword":"small","validate":"max:10"},{"keyword":"myMin","macro":{"minimum":"$value"}}]"#)?,
+    )?
+    let r = bajv.core.validate_data(ajv, std.json.Value.parse(r#"{"small":true,"myMin":5}"#)?, std.json.Value.parse("3")?)?
+    assert !r.valid
+    assert r.errors[0].keyword == "minimum"
+}
+
+test "compileAsync and error descriptors" {
+    let ajv = bajv.core.new_ajv(bajv.types.Options {})
+    let loaded: Map<str, std.json.Value> = Map.new<str, std.json.Value>()
+    loaded.insert("//remote", std.json.Value.parse(r#"{"type":"string"}"#)?)
+    let v = bajv.core.compile_async(move ajv, std.json.Value.parse(r#"{"$ref":"//remote"}"#)?, loaded)?
+    assert bajv.core.validate(mut v, std.json.Value.parse(r#""ok""#)?)
+    let err = bajv.core.compile_error_json(
+    bajv.types.CompileError.MissingRef { target: "//nope/foo" },
+    )
+    assert err.get_view("kind") is .Some(v) && v.as_str() == .Some("MissingRefError")
+    assert err.get_view("missingSchema") is .Some(v) && v.as_str() == .Some("//nope/foo")
+    let empty: Vec<bajv.types.ErrorObject> = []
+    let val_err = bajv.types.validation_error_json(empty)
+    assert val_err.get_view("name") is .Some(v) && v.as_str() == .Some("ValidationError")
 }

@@ -1,17 +1,17 @@
 namespace bajv.conformance
 
 // Minimal NDJSON conformance runner: each stdin line is
-// {"schema": ..., "data": ..., "options": {...}}; each stdout line is an
-// AJV-shaped canonical outcome with `valid`, `errors` and `errorsText`.
+// {"schema": ..., "data": ..., "options": {...}, "api"?: {...}}; each stdout
+// line is an AJV-shaped canonical outcome with `valid`, `errors`, `errorsText`
+// and post-validation `data`.
 
 priv fn outcome(
 id: str,
-valid: bool,
-errors: Vec<bajv.types.ErrorObject>,
+result: bajv.core.Outcome,
 opts: bajv.types.Options
 ) -> std.json.Value {
     let arr: Vec<std.json.Value> = []
-    for e in errors {
+    for e in result.errors {
         arr.push(bajv.types.error_to_json(e, opts))
         continue()
     }
@@ -20,12 +20,13 @@ opts: bajv.types.Options
     } else {
         std.json.Value.parse(std.json.encode(arr)) ?? std.json.Value.Null
     }
-    let text = bajv.types.errors_text(errors, ", ", "data")
+    let text = bajv.types.errors_text(result.errors, ", ", "data")
     let o = std.json.object()
     o.push("id", std.json.Value.Str { value: id.clone() })
-    o.push("valid", std.json.Value.Bool { value: valid })
+    o.push("valid", std.json.Value.Bool { value: result.valid })
     o.push("errors", error_field)
     o.push("errorsText", std.json.Value.Str { value: text })
+    o.push("data", result.data)
     o.finish()
 }
 
@@ -34,6 +35,272 @@ priv fn compile_failure(id: str, err: bajv.types.CompileError) -> std.json.Value
     o.push("id", std.json.Value.Str { value: id.clone() })
     o.push("compile", bajv.core.compile_error_json(err))
     o.finish()
+}
+
+priv fn field_str(v: std.json.Value, key: str, fallback: str) -> str {
+    match v.get_view(key) {
+        .Some(s) => match s.as_str() {
+            .Some(t) => t.clone(),
+            .None => fallback.clone(),
+        },
+        .None => fallback.clone(),
+    }
+}
+
+priv fn replaced_field(
+base: std.json.Value,
+key: str,
+value: std.json.Value
+) -> std.json.Value {
+    let out = std.json.object()
+
+    let found = match base {
+        std.json.Value.Object { keys, values } => loop (i: u64 = 0, f: bool = false) {
+            if i >= keys.len() {
+                break f
+            }
+            if keys[i] == key {
+                out.push(keys[i].clone(), value)
+                continue(i + 1, true)
+            }
+            out.push(keys[i].clone(), values[i])
+            continue(i + 1, f)
+        },
+        _ => false,
+    }
+    if !found {
+        out.push(key, value)
+    }
+    out.finish()
+}
+
+priv fn with_errors_text(
+id: str,
+api: std.json.Value,
+result: bajv.core.Outcome,
+opts: bajv.types.Options,
+ajv: bajv.core.Ajv
+) -> std.json.Value {
+    let state = bajv.core.Ajv { errors: result.errors.clone(), ..ajv.clone() }
+    let rec = outcome(id, result, opts)
+    let text = bajv.core.errors_text(
+    state,
+    field_str(api, "separator", ", "),
+    field_str(api, "dataVar", "data"),
+    )
+    replaced_field(rec, "errorsText", std.json.Value.Str { value: text })
+}
+
+// Public Ajv API surface exercised directly from the case stream.
+priv fn api_outcome(
+id: str,
+line: std.json.Value,
+api: std.json.Value,
+options: bajv.types.Options,
+move base: bajv.core.Ajv,
+schema: std.json.Value,
+data: std.json.Value
+) -> std.json.Value fails { bajv.types.CompileError } {
+    let op = field_str(api, "op", "")
+    let ajv = add_case_registries(move base, line)
+    if op == "validate" {
+        let validator = bajv.core.compile(ajv, schema.clone())?
+        let ok = bajv.core.validate(mut validator, data)
+        let r = bajv.core.Outcome { valid: ok, errors: validator.errors, data: data.clone() }
+        return with_errors_text(id, api, r, options, ajv)
+    }
+    if op == "validateSchema" {
+        let r = bajv.core.validate_schema(ajv, schema)?
+        return replaced_field(outcome(id, r, options), "data", data)
+    }
+    if op == "errorsText" {
+        let r = bajv.core.validate_data(ajv, schema, data)?
+        return with_errors_text(id, api, r, options, ajv)
+    }
+    if op == "getSchema" {
+        let key = field_str(api, "key", "")
+        match bajv.core.get_schema(ajv, key)? {
+            .Some(v) => {
+                let ok = bajv.core.validate(mut v, data)
+                let r = bajv.core.Outcome { valid: ok, errors: v.errors, data: data.clone() }
+                return replaced_field(outcome(id, r, options), "found", std.json.Value.Bool { value: true })
+            },
+            .None => {
+                let r = bajv.core.Outcome { valid: false, errors: [], data: data.clone() }
+                return replaced_field(outcome(id, r, options), "found", std.json.Value.Bool { value: false })
+            },
+        }
+    }
+    if op == "removeSchema" {
+        let key = field_str(api, "key", "")
+        let remaining_key = field_str(api, "remaining", "")
+        let after = bajv.core.remove_schema(move ajv, key)
+        let found = bajv.core.get_schema(after, key)?.is_some()
+        let remaining = if remaining_key.is_empty() {
+            true
+        } else {
+            bajv.core.get_schema(after, remaining_key)?.is_some()
+        }
+        let r = bajv.core.Outcome { valid: !found && remaining, errors: [], data: data.clone() }
+        let rec = outcome(id, r, options)
+        let rec = replaced_field(rec, "found", std.json.Value.Bool { value: found })
+        return replaced_field(rec, "remaining", std.json.Value.Bool { value: remaining })
+    }
+    if op == "addKeyword" || op == "addVocabulary" {
+        let defs = api.get_view("definitions") ?? std.json.Value.Null
+        let current = if op == "addVocabulary" {
+            bajv.core.add_vocabulary(move ajv, defs.clone())?
+        } else {
+            loop (i: u64 = 0, cur: bajv.core.Ajv = move ajv) {
+                if i >= defs.len() {
+                    break cur
+                }
+                let next = bajv.core.add_keyword(move cur, defs.at(i) ?? std.json.Value.Null)?
+                continue(i + 1, next)
+            }
+        }
+        let r = bajv.core.validate_data(current, schema, data)?
+        return outcome(id, r, options)
+    }
+    if op == "compileAsync" {
+        let loaded = api.get_view("loaded") ?? std.json.Value.Null
+        let map = Map.new<str, std.json.Value>()
+        let map = match loaded {
+            std.json.Value.Object { keys, values } => loop (i: u64 = 0, m: Map<str, std.json.Value> = map) {
+                if i >= keys.len() {
+                    break m
+                }
+                m.insert(keys[i].clone(), values[i].clone())
+                continue(i + 1, m)
+            },
+            _ => map,
+        }
+        let validator = bajv.core.compile_async(move ajv, schema, map)?
+        let ok = bajv.core.validate(mut validator, data)
+        let r = bajv.core.Outcome { valid: ok, errors: validator.errors, data: data.clone() }
+        return outcome(id, r, options)
+    }
+    if op == "validationError" {
+        let r = bajv.core.validate_data(ajv, schema, data)?
+        if r.errors.is_empty() {
+            return outcome(id, r, options)
+        }
+        let err = bajv.types.validation_error_json(r.errors)
+        let out = std.json.object()
+        out.push("id", std.json.Value.Str { value: id.clone() })
+        match err {
+            std.json.Value.Object { keys, values } => loop (i: u64 = 0) {
+                if i >= keys.len() {
+                    break
+                }
+                out.push(keys[i].clone(), values[i])
+                continue(i + 1)
+            },
+            _ => (),
+        }
+        return out.finish()
+    }
+    let r = bajv.core.validate_data(ajv, schema, data)?
+    outcome(id, r, options)
+}
+
+priv fn add_case_registries(
+move initial: bajv.core.Ajv,
+line: std.json.Value
+) -> bajv.core.Ajv {
+    let current = initial
+    if line.get_view("formats") is .Some(fmts) && fmts.is_array() {
+        loop (i: u64 = 0) {
+            if i >= fmts.len() {
+                break
+            }
+            let name = fmts.at(i) ?? std.json.Value.Null
+            if name.as_str() is .Some(n) {
+                current = bajv.core.add_format(move current, n.clone(), "true")
+            }
+            continue(i + 1)
+        }
+    }
+    if line.get_view("formats") is .Some(fmts) {
+        match fmts {
+            std.json.Value.Object { keys, values } => loop (i: u64 = 0) {
+                if i >= keys.len() {
+                    break
+                }
+                current = bajv.core.add_format(
+                move current,
+                keys[i].clone(),
+                values[i].encode(),
+                )
+                continue(i + 1)
+            },
+            _ => (),
+        }
+    }
+    if line.get_view("schemas") is .Some(schemas) {
+        match schemas {
+            std.json.Value.Object { keys, values } => loop (i: u64 = 0) {
+                if i >= keys.len() {
+                    break
+                }
+                current = bajv.core.add_schema(move current, keys[i].clone(), values[i].clone())
+                continue(i + 1)
+            },
+            _ => (),
+        }
+    }
+    current
+}
+
+priv fn run_line(line: str, mut out: std.bytes.Bytes) {
+    let parsed = try {
+        std.json.Value.parse(line)?
+    } catch {
+        std.json.Bad { .. } => {
+            out.push_str(r#"{"compile":{"ok":false,"kind":"BadJson","message":"bad input line"}}"#)
+            out.push_byte('\n')
+            return
+        }
+    }
+    let id = field_str(parsed, "id", "")
+    let options = match parsed.get_view("options") {
+        .Some(o) => bajv.types.options_from_json(o),
+        .None => bajv.types.Options {},
+    }
+    if parsed.get_view("dialect") is .Some(v) {
+        if v.as_str() is .Some(s) {
+            if s == "2019" {
+                options.dialect = bajv.types.Dialect.Draft2019
+            } else if s == "2020" {
+                options.dialect = bajv.types.Dialect.Draft2020
+            }
+        }
+    }
+    let ajv = bajv.core.new_ajv(options.clone())
+    let schema = parsed.get_view("schema") ?? std.json.Value.Null
+    let data = parsed.get_view("data") ?? std.json.Value.Null
+    let record = try {
+        match parsed.get_view("api") {
+            .Some(api) => api_outcome(
+            id,
+            parsed,
+            api,
+            options,
+            move ajv,
+            schema.clone(),
+            data.clone(),
+            )?,
+            .None => {
+                let ajv = add_case_registries(move ajv, parsed)
+                let result = bajv.core.validate_data(ajv, schema.clone(), data.clone())?
+                outcome(id, result, options)
+            },
+        }
+    } catch {
+        err => compile_failure(id, err),
+    }
+    out.push_str(std.json.encode(record))
+    out.push_byte('\n')
 }
 
 // Compare two canonical outcome NDJSON streams line by line; prints exact
@@ -70,111 +337,6 @@ pub fn compare_ndjson(oracle: str, actual: str, mut out: std.bytes.Bytes) {
     if !first.is_empty() {
         out.push_str("${first}\n")
     }
-}
-
-priv fn add_initial_formats(
-move initial: bajv.core.Ajv,
-line: std.json.Value
-) -> bajv.core.Ajv {
-    let current = initial
-    if line.get_view("formats") is .Some(fmts) && fmts.is_array() {
-        loop (i: u64 = 0) {
-            if i >= fmts.len() {
-                break
-            }
-            let name = fmts.at(i) ?? std.json.Value.Null
-            if name.as_str() is .Some(n) {
-                current = bajv.core.add_format(move current, n.clone(), "true")
-            }
-            continue(i + 1)
-        }
-    }
-    if line.get_view("formats") is .Some(fmts) {
-        match fmts {
-            std.json.Value.Object { keys, values } => loop (i: u64 = 0) {
-                if i >= keys.len() {
-                    break
-                }
-                current = bajv.core.add_format(
-                move current,
-                keys[i].clone(),
-                values[i].encode(),
-                )
-                continue(i + 1)
-            },
-            _ => (),
-        }
-    }
-    current
-}
-
-priv fn add_initial_schemas(
-move initial: bajv.core.Ajv,
-line: std.json.Value
-) -> bajv.core.Ajv {
-    let current = initial
-    if line.get_view("schemas") is .Some(schemas) {
-        match schemas {
-            std.json.Value.Object { keys, values } => loop (i: u64 = 0) {
-                if i >= keys.len() {
-                    break
-                }
-                current = bajv.core.add_schema(move current, keys[i].clone(), values[i].clone())
-                continue(i + 1)
-            },
-            _ => (),
-        }
-    }
-    current
-}
-
-priv fn run_line(line: str, mut out: std.bytes.Bytes) {
-    let parsed = try {
-        std.json.Value.parse(line)?
-    } catch {
-        std.json.Bad { .. } => {
-            out.push_str(r#"{"compile":{"ok":false,"kind":"BadJson","message":"bad input line"}}"#)
-            out.push_byte('\n')
-            return
-        }
-    }
-    let id = match parsed.get_view("id") {
-        .Some(v) => match v.as_str() {
-            .Some(s) => s.clone(),
-            .None => "",
-        },
-        .None => "",
-    }
-    let options = match parsed.get_view("options") {
-        .Some(o) => bajv.types.options_from_json(o),
-        .None => bajv.types.Options {},
-    }
-    if parsed.get_view("dialect") is .Some(v) {
-        if v.as_str() is .Some(s) {
-            if s == "2019" {
-                options.dialect = bajv.types.Dialect.Draft2019
-            } else if s == "2020" {
-                options.dialect = bajv.types.Dialect.Draft2020
-            }
-        }
-    }
-    let ajv = bajv.core.new_ajv(options.clone())
-    let ajv = add_initial_formats(move ajv, parsed)
-    let ajv = add_initial_schemas(move ajv, parsed)
-    let schema = parsed.get_view("schema") ?? std.json.Value.Null
-    let data = parsed.get_view("data") ?? std.json.Value.Null
-    let record = try {
-        outcome(
-        id,
-        bajv.core.validate_schema(mut ajv, schema.clone(), data.clone())?,
-        ajv.errors,
-        options,
-        )
-    } catch {
-        err => compile_failure(id, err),
-    }
-    out.push_str(std.json.encode(record))
-    out.push_byte('\n')
 }
 
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } {

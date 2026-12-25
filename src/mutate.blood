@@ -1,0 +1,653 @@
+namespace bajv.mutate
+
+// Data mutation and `$data` resolution shared by the validation interpreter.
+// `std.json.Value` is immutable, so mutations return a replacement root value.
+
+pub fn number_matches(
+t: bajv.plan.JsonType,
+v: std.json.Value,
+strict_numbers: bool
+) -> bool {
+    match t {
+        bajv.plan.JsonType.Null => v.is_null(),
+        bajv.plan.JsonType.Bool => v.is_bool(),
+        bajv.plan.JsonType.Number => match v.as_f64() {
+            .Some(x) => !strict_numbers || x == x && x < 1.0 / 0.0 && x > -1.0 / 0.0,
+            .None => false,
+        },
+        bajv.plan.JsonType.Integer => match v.as_f64() {
+            .Some(x) => x % 1.0 == 0.0 && x == x
+            && (!strict_numbers || x < 1.0 / 0.0 && x > -1.0 / 0.0),
+            .None => false,
+        },
+        bajv.plan.JsonType.Str => v.is_str(),
+        bajv.plan.JsonType.Array => v.is_array(),
+        bajv.plan.JsonType.Object => v.is_object(),
+    }
+}
+
+pub fn matches_item_type(v: std.json.Value, t: str) -> bool {
+    if t == "string" {
+        return v.is_str()
+    }
+    if t == "number" {
+        return v.as_f64().is_some()
+    }
+    if t == "integer" {
+        return match v.as_f64() {
+            .Some(x) => x == x && x % 1.0 == 0.0,
+            .None => false,
+        }
+    }
+    if t == "boolean" {
+        return v.is_bool()
+    }
+    if t == "null" {
+        return v.is_null()
+    }
+    false
+}
+
+pub fn types_match(
+types: Vec<bajv.plan.JsonType>,
+v: std.json.Value,
+strict_numbers: bool
+) -> bool {
+    for t in types {
+        if number_matches(t, v, strict_numbers) {
+            break true
+        }
+        if t == bajv.plan.JsonType.Number && number_matches(bajv.plan.JsonType.Integer, v, strict_numbers) {
+            break true
+        }
+        continue()
+    } else {
+        false
+    }
+}
+
+// ECMAScript Number::toString on the shortest decimal from std.text.show(f64).
+pub fn js_num_str(x: f64) -> str {
+    if x == 0.0 {
+        return "0"
+    }
+    let sign = if x < 0.0 { "-" } else { "" }
+    let text = std.text.show(if x < 0.0 { -x } else { x })
+    let epos = bajv.types.find_or(text, "e")
+    let mantissa = match epos {
+        .Some(i) => text[0..i].clone(),
+        .None => text.clone(),
+    }
+    let exp: i64 = match epos {
+        .Some(i) => std.num.parse_i64(text[i + 1..text.len()]) ?? 0,
+        .None => 0,
+    }
+    let dot = bajv.types.find_or(mantissa, ".")
+    let (int_part, frac_part) = match dot {
+        .Some(i) => (mantissa[0..i].clone(), mantissa[i + 1..mantissa.len()].clone()),
+        .None => (mantissa.clone(), ""),
+    }
+    let combined = "${int_part}${frac_part}"
+    let leading = leading_zeros(combined)
+    let digits0 = combined[leading..combined.len()].clone()
+    let digits = loop (d: str = digits0) {
+        if d.len() <= 1 || !d.ends_with("0") {
+            break d
+        }
+        continue(d[0..d.len() - 1].clone())
+    }
+    let n: i64 = int_part.len().to_i64() - leading.to_i64() + exp
+    let k: i64 = digits.len().to_i64()
+    if k <= n && n <= 21 {
+        let out = "${sign}${digits}"
+        return loop (i: i64 = k, s: str = out) {
+            if i >= n {
+                break s
+            }
+            s.push("0")
+            continue(i + 1, s)
+        }
+    }
+    if 0 < n && n <= 21 {
+        return "${sign}${digits[0..n.to_u64()]}.${digits[n.to_u64()..digits.len()]}"
+    }
+    if -6 < n && n <= 0 {
+        let out = "${sign}0."
+        let out = loop (i: i64 = 0, s: str = out) {
+            if i >= -n {
+                break s
+            }
+            s.push("0")
+            continue(i + 1, s)
+        }
+        out.push(digits)
+        return out
+    }
+    let e = n - 1
+    let esign = if e >= 0 { "+" } else { "-" }
+    let abs_e = if e >= 0 { e } else { -e }
+    let mag = if k > 1 {
+        "${digits[0..1]}.${digits[1..digits.len()]}"
+    } else {
+        digits
+    }
+    "${sign}${mag}e${esign}${std.text.show(abs_e)}"
+}
+
+priv fn leading_zeros(s: str) -> u64 {
+    loop (i: u64 = 0) {
+        if i >= s.len() {
+            break i
+        }
+        if s.byte(i) != 48 {
+            break i
+        }
+        continue(i + 1)
+    }
+}
+
+// JS unary `+` on a string: returns None when the string is not numeric.
+pub fn js_string_to_number(s: str) -> Option<f64> {
+    let t = js_trim(s)
+    if t.is_empty() {
+        return .None
+    }
+    let neg = t.starts_with("-")
+    let body = if neg || t.starts_with("+") {
+        t[1..t.len()].clone()
+    } else {
+        t.clone()
+    }
+    if body.len() == 0 {
+        return .None
+    }
+    let lower = body.lower()
+    if lower == "infinity" {
+        let val = if neg { -1.0 / 0.0 } else { 1.0 / 0.0 }
+        return .Some(val)
+    }
+    // Reject non-JS numeric spellings accepted by Rust's parser (nan, inf, underscores).
+    loop (i: u64 = 0) {
+        if i >= body.len() {
+            break
+        }
+        let c = body.byte(i)
+        let ok = (c >= 48 && c <= 57)
+        || c == 46 || c == 101 || c == 69 || c == 43 || c == 45
+        if !ok {
+            return .None
+        }
+        continue(i + 1)
+    }
+    let n = std.num.parse_f64(t) ?? 0.0
+    if neg && n == 0.0 {
+        return .Some(-0.0)
+    }
+    .Some(n)
+}
+
+priv fn js_trim(s: str) -> str {
+    let start = loop (i: u64 = 0) {
+        if i >= s.len() {
+            break i
+        }
+        let c = s.byte(i)
+        if c != 32 && c != 9 && c != 10 && c != 13 && c != 11 && c != 12 {
+            break i
+        }
+        continue(i + 1)
+    }
+    let end = loop (i: u64 = s.len()) {
+        if i <= start {
+            break i
+        }
+        let c = s.byte(i - 1)
+        if c != 32 && c != 9 && c != 10 && c != 13 && c != 11 && c != 12 {
+            break i
+        }
+        continue(i - 1)
+    }
+    s[start..end].clone()
+}
+
+pub fn num_value(x: f64) -> std.json.Value {
+    std.json.Value.Number { value: std.json.Number { text: js_num_str(x) } }
+}
+
+// AJV coerceData (ajv/lib/compile/validate/dataType.ts:63-136).
+// Returns the coerced value when coercion succeeded.
+pub fn coerce(
+types: Vec<bajv.plan.JsonType>,
+data: std.json.Value,
+mode: bajv.types.CoerceTypes,
+strict_numbers: bool
+) -> Option<std.json.Value> {
+    if mode == bajv.types.CoerceTypes.Off || types.is_empty() {
+        return .None
+    }
+    let coerce_to: Vec<bajv.plan.JsonType> = []
+    for t in types {
+        let allowed = t == bajv.plan.JsonType.Str
+        || t == bajv.plan.JsonType.Number
+        || t == bajv.plan.JsonType.Integer
+        || t == bajv.plan.JsonType.Bool
+        || t == bajv.plan.JsonType.Null
+        || (mode == bajv.types.CoerceTypes.Array && t == bajv.plan.JsonType.Array)
+        if allowed {
+            coerce_to.push(t)
+        }
+        continue()
+    }
+    if coerce_to.is_empty() {
+        return .None
+    }
+    let input = if mode == bajv.types.CoerceTypes.Array && data.is_array() && data.len() == 1 {
+        let first = data.at(0) ?? std.json.Value.Null
+        if types_match(types, first, strict_numbers) {
+            return .Some(first)
+        }
+        first
+    } else {
+        data
+    }
+    for t in coerce_to {
+        match attempt(t, input, strict_numbers) {
+            .Some(v) => return .Some(v),
+            .None => (),
+        }
+        continue()
+    } else {
+        .None
+    }
+}
+
+priv fn attempt(
+t: bajv.plan.JsonType,
+data: std.json.Value,
+strict_numbers: bool
+) -> Option<std.json.Value> {
+    match t {
+        bajv.plan.JsonType.Str => {
+            if data.is_number() {
+                return .Some(std.json.Value.Str { value: js_num_str(data.as_f64() ?? 0.0) })
+            }
+            if data.is_bool() {
+                let s = if data.as_bool() ?? false { "true" } else { "false" }
+                return .Some(std.json.Value.Str { value: s })
+            }
+            if data.is_null() {
+                return .Some(std.json.Value.Str { value: "" })
+            }
+            .None
+        },
+        bajv.plan.JsonType.Number => match js_to_number(data, strict_numbers) {
+            .Some(n) => .Some(num_value(n)),
+            .None => .None,
+        },
+        bajv.plan.JsonType.Integer => match js_to_number(data, strict_numbers) {
+            .Some(n) => {
+                if n % 1.0 == 0.0 {
+                    .Some(num_value(n))
+                } else {
+                    .None
+                }
+            },
+            .None => .None,
+        },
+        bajv.plan.JsonType.Bool => {
+            match data {
+                std.json.Value.Str { value } => {
+                    if value == "false" {
+                        return .Some(std.json.Value.Bool { value: false })
+                    }
+                    if value == "true" {
+                        return .Some(std.json.Value.Bool { value: true })
+                    }
+                    .None
+                },
+                std.json.Value.Number { .. } => {
+                    let n = data.as_f64() ?? 0.0
+                    if n == 0.0 {
+                        return .Some(std.json.Value.Bool { value: false })
+                    }
+                    if n == 1.0 {
+                        return .Some(std.json.Value.Bool { value: true })
+                    }
+                    .None
+                },
+                std.json.Value.Null => .Some(std.json.Value.Bool { value: false }),
+                _ => .None,
+            }
+        },
+        bajv.plan.JsonType.Null => {
+            match data {
+                std.json.Value.Str { value } => if value == "" {
+                    .Some(std.json.Value.Null)
+                } else {
+                    .None
+                },
+                std.json.Value.Number { .. } => if (data.as_f64() ?? 1.0) == 0.0 {
+                    .Some(std.json.Value.Null)
+                } else {
+                    .None
+                },
+                std.json.Value.Bool { value } => if !value {
+                    .Some(std.json.Value.Null)
+                } else {
+                    .None
+                },
+                _ => .None,
+            }
+        },
+        bajv.plan.JsonType.Array => {
+            if data.is_str() || data.is_number() || data.is_bool() || data.is_null() {
+                let arr: Vec<std.json.Value> = [data.clone()]
+                .Some(std.json.Value.parse(std.json.encode(arr)) ?? std.json.Value.Null)
+            } else {
+                .None
+            }
+        },
+        _ => .None,
+    }
+}
+
+priv fn js_to_number(data: std.json.Value, strict_numbers: bool) -> Option<f64> {
+    match data {
+        std.json.Value.Bool { value } => .Some(if value { 1.0 } else { 0.0 }),
+        std.json.Value.Null => .Some(0.0),
+        std.json.Value.Str { value } => match js_string_to_number(value) {
+            .Some(n) => {
+                if strict_numbers && (n != n || n == 1.0 / 0.0 || n == -1.0 / 0.0) {
+                    .None
+                } else {
+                    .Some(n)
+                }
+            },
+            .None => .None,
+        },
+        _ => .None,
+    }
+}
+
+pub fn resolve_data_ref(
+move root: std.json.Value,
+path: Vec<str>,
+r: bajv.types.DataRef
+) -> Option<std.json.Value> {
+    let base_len = if r.up > path.len() { 0 } else { path.len() - r.up }
+    let cur = loop (i: u64 = 0, v: std.json.Value = move root) {
+        if i >= base_len {
+            break v
+        }
+        let next = match object_member(v, path[i].clone()) {
+            .Some(n) => n,
+            .None => return .None,
+        }
+        continue(i + 1, next)
+    }
+    follow_pointer(cur, r.pointer, 0)
+}
+
+priv fn follow_pointer(
+move v: std.json.Value,
+pointer: Vec<str>,
+i: u64
+) -> Option<std.json.Value> {
+    if i >= pointer.len() {
+        return Option.Some(v)
+    }
+    let seg = pointer[i].clone()
+    if seg.is_empty() {
+        return follow_pointer(move v, pointer, i + 1)
+    }
+    match object_member(v, seg) {
+        .Some(next) => follow_pointer(move next, pointer, i + 1),
+        .None => Option.None<std.json.Value>,
+    }
+}
+
+priv fn object_member(v: std.json.Value, key: str) -> Option<std.json.Value> {
+    match v {
+        std.json.Value.Object { keys, values } => loop (i: u64 = 0) {
+            if i >= keys.len() {
+                break .None
+            }
+            if keys[i] == key {
+                break .Some(values[i].clone())
+            }
+            continue(i + 1)
+        },
+        std.json.Value.List { items } => {
+            let i = std.num.parse_u64(key) ?? std.u64.MAX
+            if i < items.len() {
+                Option.Some(items[i].clone())
+            } else {
+                Option.None<std.json.Value>
+            }
+        },
+        _ => .None,
+    }
+}
+
+pub fn set_key(
+v: std.json.Value,
+key: str,
+move value: std.json.Value
+) -> std.json.Value {
+    match v {
+        std.json.Value.Object { keys, values } => {
+            let out = std.json.object()
+            let found = loop (i: u64 = 0, f: bool = false) {
+                if i >= keys.len() {
+                    break f
+                }
+                if keys[i] == key {
+                    out.push(keys[i].clone(), value)
+                    continue(i + 1, true)
+                }
+                out.push(keys[i].clone(), values[i])
+                continue(i + 1, f)
+            }
+            if !found {
+                out.push(key, value)
+            }
+            out.finish()
+        },
+        _ => v,
+    }
+}
+
+pub fn delete_key(v: std.json.Value, key: str) -> std.json.Value {
+    match v {
+        std.json.Value.Object { keys, values } => {
+            let out = std.json.object()
+            loop (i: u64 = 0) {
+                if i >= keys.len() {
+                    break
+                }
+                if keys[i] != key {
+                    out.push(keys[i].clone(), values[i].clone())
+                }
+                continue(i + 1)
+            }
+            out.finish()
+        },
+        _ => v,
+    }
+}
+
+pub fn set_index(
+v: std.json.Value,
+index: u64,
+move value: std.json.Value
+) -> std.json.Value {
+    match v {
+        std.json.Value.List { items } => {
+            let out: Vec<std.json.Value> = []
+            loop (i: u64 = 0) {
+                if i >= items.len() {
+                    break
+                }
+                if i == index {
+                    out.push(value.clone())
+                } else {
+                    out.push(items[i].clone())
+                }
+                continue(i + 1)
+            }
+            if index >= items.len() {
+                loop (i: u64 = items.len()) {
+                    if i >= index {
+                        break
+                    }
+                    out.push(std.json.Value.Null)
+                    continue(i + 1)
+                }
+                out.push(value)
+            }
+            std.json.Value.parse(std.json.encode(out)) ?? std.json.Value.Null
+        },
+        _ => v,
+    }
+}
+
+pub fn replace_at(
+move root: std.json.Value,
+path: Vec<str>,
+value: std.json.Value
+) -> std.json.Value {
+    if path.is_empty() {
+        return value.clone()
+    }
+    let parent = parent_at(move root, path)
+    set_token(parent, path[path.len() - 1], value)
+}
+
+priv fn parent_at(move root: std.json.Value, path: Vec<str>) -> std.json.Value {
+    loop (i: u64 = 0, v: std.json.Value = move root) {
+        if i + 1 >= path.len() {
+            break v
+        }
+        let next = object_member(v, path[i].clone()) ?? std.json.Value.Null
+        continue(i + 1, next)
+    }
+}
+
+priv fn set_token(v: std.json.Value, token: str, value: std.json.Value) -> std.json.Value {
+    match v {
+        std.json.Value.Object { .. } => set_key(v, token, value.clone()),
+        std.json.Value.List { .. } => {
+            let i = std.num.parse_u64(token) ?? std.u64.MAX
+            if i < std.u64.MAX {
+                set_index(v, i, value.clone())
+            } else {
+                v
+            }
+        },
+        _ => v,
+    }
+}
+
+// Small descriptor-based predicate evaluator for custom `validate` keywords.
+// JS function bodies cross the npm shim/cdylib bridge; Blood evaluates
+// portable descriptors so the core remains host-independent.
+pub fn predicate_passes(predicate: str, data: std.json.Value, value: std.json.Value) -> bool {
+    match data {
+        std.json.Value.List { items } => {
+            if predicate == "nonEmpty" {
+                return items.len() > 0
+            }
+            if predicate.starts_with("minItems:") {
+                let n = std.num.parse_u64(predicate[9..predicate.len()]) ?? 0
+                return items.len() >= n
+            }
+        },
+        std.json.Value.Str { value: s } => {
+            if predicate == "nonEmpty" {
+                return !s.is_empty()
+            }
+            if predicate.starts_with("minLength:") {
+                let n = std.num.parse_u64(predicate[10..predicate.len()]) ?? 0
+                return s.len() >= n
+            }
+        },
+        _ => (),
+    }
+    match data.as_f64() {
+        .Some(n) => {
+            if predicate == "even" {
+                return n % 2.0 == 0.0
+            }
+            if predicate == "odd" {
+                return n % 2.0 != 0.0
+            }
+            if predicate == "positive" {
+                return n > 0.0
+            }
+            if predicate == "negative" {
+                return n < 0.0
+            }
+            if predicate.starts_with("min:") {
+                let k = std.num.parse_f64(predicate[4..predicate.len()]) ?? 0.0
+                return n >= k
+            }
+            if predicate.starts_with("max:") {
+                let k = std.num.parse_f64(predicate[4..predicate.len()]) ?? 0.0
+                return n <= k
+            }
+            if predicate == "equalsKeyword" {
+                return n == (value.as_f64() ?? 0.0)
+            }
+        },
+        .None => (),
+    }
+    false
+}
+
+pub fn apply_macro_template(
+move template: std.json.Value,
+keyword_value: std.json.Value
+) -> std.json.Value {
+    match template {
+        std.json.Value.Str { value } => {
+            if value == "$$value" {
+                return keyword_value.clone()
+            }
+            if value.starts_with("$$value/") {
+                let parts = value[8..value.len()].clone().split("/")
+                return loop (i: u64 = 0, cur: std.json.Value = keyword_value.clone()) {
+                    if i >= parts.len() {
+                        break cur
+                    }
+                    let next = object_member(cur, parts[i]) ?? std.json.Value.Null
+                    continue(i + 1, next)
+                }
+            }
+            std.json.Value.Str { value }
+        },
+        std.json.Value.Object { keys, values } => {
+            let out = std.json.object()
+            loop (i: u64 = 0) {
+                if i >= keys.len() {
+                    break
+                }
+                out.push(keys[i].clone(), apply_macro_template(values[i].clone(), keyword_value))
+                continue(i + 1)
+            }
+            out.finish()
+        },
+        std.json.Value.List { items } => {
+            let out: Vec<std.json.Value> = []
+            loop (i: u64 = 0) {
+                if i >= items.len() {
+                    break
+                }
+                let item = apply_macro_template(items[i].clone(), keyword_value)
+                out.push(item)
+                continue(i + 1)
+            }
+            std.json.Value.parse(std.json.encode(out)) ?? std.json.Value.Null
+        },
+        other => other,
+    }
+}

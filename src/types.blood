@@ -7,12 +7,174 @@ pub enum Dialect {
     Draft2020,
 }
 
+@derive(Copy, Eq)
+pub enum CoerceTypes {
+    Off,
+    Scalar,
+    Array,
+}
+
+@derive(Copy, Eq)
+pub enum UseDefaults {
+    Off,
+    Only,
+    Empty,
+}
+
+@derive(Copy, Eq)
+pub enum RemoveAdditional {
+    Off,
+    True,
+    All,
+    Failing,
+}
+
+// A `$data` reference: `up` parent levels plus an optional decoded JSON pointer.
+pub struct DataRef {
+    pub up: u64
+    pub pointer: Vec<str>
+}
+
+pub fn parse_data_ref(text: str) -> DataRef fails { CompileError } {
+    if text.is_empty() {
+        return DataRef { up: 0, pointer: [] }
+    }
+    if text.starts_with("/") {
+        return DataRef { up: 0, pointer: split_pointer(text) }
+    }
+    let hash = find_or(text, "#")
+    let pipe = find_or(text, "/")
+    let cut = match hash {
+        .Some(h) => match pipe {
+            .Some(p) => Option.Some(if p < h { p } else { h }),
+            .None => Option.Some(h),
+        },
+        .None => pipe,
+    }
+    let up_text = match cut {
+        .Some(i) => text[0..i].clone(),
+        .None => text.clone(),
+    }
+    let up = try {
+        std.num.parse_u64(up_text)?
+    } catch {
+        std.Overflow { .. } => fail bajv.types.CompileError.InvalidSchema {
+            message: "Invalid JSON-pointer: ${text}",
+        },
+        std.Malformed { .. } => fail bajv.types.CompileError.InvalidSchema {
+            message: "Invalid JSON-pointer: ${text}",
+        },
+    }
+    let pointer = match cut {
+        .Some(i) => {
+            if text.byte(i) == 35 {
+                []
+            } else {
+                split_pointer(text[i..text.len()].clone())
+            }
+        },
+        .None => [],
+    }
+    DataRef { up, pointer }
+}
+
+pub fn find_or(text: str, needle: str) -> Option<u64> {
+    try {
+        .Some(text.find(needle)?)
+    } catch {
+        std.NotFound { .. } => .None,
+    }
+}
+
+priv fn split_pointer(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let parts = text.split("/")
+    loop (i: u64 = 1) {
+        if i >= parts.len() {
+            break
+        }
+        let part = parts[i].replace("~1", "/").replace("~0", "~")
+        out.push(move part)
+        continue(i + 1)
+    }
+    out
+}
+
+pub enum KeywordForm {
+    Validate { predicate: str }
+    Macro { template: std.json.Value }
+    Boolean
+}
+
+pub struct KeywordDef {
+    pub keyword: str
+    pub form: KeywordForm
+    pub data: bool = false
+    pub schema_types: Vec<str> = []
+    pub errors: bool = false
+    pub modifying: bool = false
+}
+
+pub fn keyword_def_from_json(v: std.json.Value) -> KeywordDef fails { CompileError } {
+    let keyword = match v.get_view("keyword") {
+        .Some(std.json.Value.Str { value }) => value.clone(),
+        _ => fail bajv.types.CompileError.InvalidSchema {
+            message: "addKeyword: keyword must be string",
+        },
+    }
+    let predicate = match v.get_view("validate") {
+        .Some(std.json.Value.Str { value }) => value.clone(),
+        _ => "",
+    }
+    let template = match v.get_view("macro") {
+        .Some(m) => m.to_owned(),
+        .None => std.json.Value.Null,
+    }
+    let form = if !predicate.is_empty() {
+        KeywordForm.Validate { predicate }
+    } else if !template.is_null() {
+        KeywordForm.Macro { template }
+    } else {
+        KeywordForm.Boolean
+    }
+    let schema_types: Vec<str> = []
+    if v.get_view("schemaType") is .Some(st) {
+        match st {
+            std.json.Value.Str { value } => schema_types.push(value.clone()),
+            std.json.Value.List { items } => loop (i: u64 = 0) {
+                if i >= items.len() {
+                    break
+                }
+                if items[i].is_str() {
+                    schema_types.push(items[i].as_str() ?? "")
+                }
+                continue(i + 1)
+            },
+            _ => (),
+        }
+    }
+    let data = match v.get_view("$$data") {
+        .Some(std.json.Value.Bool { value }) => value,
+        _ => false,
+    }
+    let errors = match v.get_view("errors") {
+        .Some(std.json.Value.Bool { value }) => value,
+        _ => false,
+    }
+    let modifying = match v.get_view("modifying") {
+        .Some(std.json.Value.Bool { value }) => value,
+        _ => false,
+    }
+    KeywordDef { keyword, form, data, schema_types, errors, modifying }
+}
+
 // AJV 8.20.0 public options, with the defaults from core.ts:242-268.
 // Fields use snake_case internally; options_from_json maps AJV camelCase keys.
 pub struct Options {
     pub dialect: Dialect = Dialect.Draft7
     pub strict: bool = true
     pub strict_schema: bool = true
+    pub strict_schema_log: bool = false
     pub strict_numbers: bool = true
     pub strict_types: bool = false
     pub strict_types_log: bool = true
@@ -20,8 +182,12 @@ pub struct Options {
     pub strict_tuples_log: bool = true
     pub strict_required: bool = false
     pub allow_union_types: bool = false
+    pub allow_matching_properties: bool = false
     pub validate_formats: bool = true
     pub data: bool = false
+    pub coerce_types: CoerceTypes = .Off
+    pub use_defaults: UseDefaults = .Off
+    pub remove_additional: RemoveAdditional = .Off
     pub all_errors: bool = false
     pub verbose: bool = false
     pub discriminator: bool = false
@@ -42,6 +208,8 @@ pub struct Options {
     pub int32range: bool = true
     pub multiple_of_precision: Option<u8> = .None
     pub formats: Map<str, str> = Map.new<str, str>()
+    pub schemas: Map<str, std.json.Value> = Map.new<str, std.json.Value>()
+    pub keywords: Vec<str> = []
 }
 
 priv fn flag_in(obj: std.json.Value, ajv_key: str, field_key: str) -> Option<bool> {
@@ -72,12 +240,21 @@ priv fn num_in(obj: std.json.Value, ajv_key: str, field_key: str) -> Option<u64>
     .None
 }
 
+// Returns 1 for false, 2 for true/log (throw mode differs per option).
+priv fn mode_in(obj: std.json.Value, ajv_key: str, field_key: str) -> u8 {
+    if flag_in(obj, ajv_key, field_key) is .Some(b) {
+        if b { return 2 } else { return 1 }
+    }
+    if obj.get_view(ajv_key) is .Some(v) {
+        if v.as_str() is .Some("log") {
+            return 3
+        }
+    }
+    0
+}
+
 pub fn options_from_json(obj: std.json.Value) -> Options {
     let o = Options {}
-    if flag_in(obj, "strictTuples", "strict_tuples") is .Some(b) {
-        o.strict_tuples = b
-        o.strict_tuples_log = false
-    }
     if obj.get_view("dialect") is .Some(v) {
         if v.as_str() is .Some(s) {
             if s == "2019" {
@@ -87,40 +264,97 @@ pub fn options_from_json(obj: std.json.Value) -> Options {
             }
         }
     }
-    if flag_in(obj, "strict", "strict") is .Some(b) {
-        o.strict = b
-        o.strict_schema = b
-        o.strict_numbers = b
-        // AJV defaults strictTypes/strictTuples to "log" when strict is true.
-        o.strict_types = false
-        o.strict_types_log = b
-        o.strict_tuples = false
-        o.strict_tuples_log = b
-        o.strict_required = false
+    // `strict: "log"` warns instead of throwing for every strict check.
+    match mode_in(obj, "strict", "strict") {
+        1 => {
+            o.strict = false
+            o.strict_schema = false
+            o.strict_numbers = false
+            o.strict_types = false
+            o.strict_types_log = false
+            o.strict_tuples = false
+            o.strict_tuples_log = false
+            o.strict_required = false
+        },
+        3 => {
+            o.strict = false
+            o.strict_schema = true
+            o.strict_schema_log = true
+            o.strict_numbers = false
+            o.strict_types = false
+            o.strict_types_log = true
+            o.strict_tuples = false
+            o.strict_tuples_log = true
+            o.strict_required = false
+        },
+        2 => {
+            o.strict = true
+            o.strict_schema = true
+            o.strict_numbers = true
+            o.strict_types = true
+            o.strict_types_log = false
+            o.strict_tuples = true
+            o.strict_tuples_log = false
+            o.strict_required = false
+        },
+        _ => (),
     }
-    if flag_in(obj, "strictSchema", "strict_schema") is .Some(b) {
-        o.strict_schema = b
+    match mode_in(obj, "strictSchema", "strict_schema") {
+        1 => {
+            o.strict_schema = false
+            o.strict_schema_log = false
+        },
+        2 => {
+            o.strict_schema = true
+            o.strict_schema_log = false
+        },
+        3 => {
+            o.strict_schema = true
+            o.strict_schema_log = true
+        },
+        _ => (),
     }
-    if flag_in(obj, "strictNumbers", "strict_numbers") is .Some(b) {
-        o.strict_numbers = b
+    match mode_in(obj, "strictNumbers", "strict_numbers") {
+        1 => o.strict_numbers = false,
+        2 => o.strict_numbers = true,
+        _ => (),
     }
-    if flag_in(obj, "strictTypes", "strict_types") is .Some(b) {
-        o.strict_types = b
-        o.strict_types_log = false
+    match mode_in(obj, "strictTypes", "strict_types") {
+        1 => {
+            o.strict_types = false
+            o.strict_types_log = false
+        },
+        2 => {
+            o.strict_types = true
+            o.strict_types_log = false
+        },
+        3 => {
+            o.strict_types = false
+            o.strict_types_log = true
+        },
+        _ => (),
     }
-    if obj.get_view("strictTypes") is .Some(v) {
-        if v.as_str() is .Some(s) {
-            if s == "log" {
-                o.strict_types = false
-                o.strict_types_log = true
-            }
-        }
+    match mode_in(obj, "strictRequired", "strict_required") {
+        1 => o.strict_required = false,
+        2 => o.strict_required = true,
+        _ => (),
     }
-    if flag_in(obj, "strictRequired", "strict_required") is .Some(b) {
-        o.strict_required = b
+    match mode_in(obj, "strictTuples", "strict_tuples") {
+        2 => {
+            o.strict_tuples = true
+            o.strict_tuples_log = false
+        },
+        3 => {
+            o.strict_tuples = false
+            o.strict_tuples_log = true
+        },
+        _ => (),
     }
     if flag_in(obj, "allowUnionTypes", "allow_union_types") is .Some(b) {
         o.allow_union_types = b
+    }
+    if flag_in(obj, "allowMatchingProperties", "allow_matching_properties") is .Some(b) {
+        o.allow_matching_properties = b
     }
     if flag_in(obj, "validateFormats", "validate_formats") is .Some(b) {
         o.validate_formats = b
@@ -128,6 +362,88 @@ pub fn options_from_json(obj: std.json.Value) -> Options {
     if flag_in(obj, "$$data", "data") is .Some(b) {
         o.data = b
     }
+    let coerce = match obj.get_view("coerceTypes") {
+        .Some(std.json.Value.Str { value }) => if value == "array" {
+            CoerceTypes.Array
+        } else {
+            CoerceTypes.Off
+        },
+        .Some(std.json.Value.Bool { value }) => if value {
+            CoerceTypes.Scalar
+        } else {
+            CoerceTypes.Off
+        },
+        _ => match obj.get_view("coerce_types") {
+            .Some(std.json.Value.Str { value }) => if value == "array" {
+                CoerceTypes.Array
+            } else {
+                CoerceTypes.Off
+            },
+            .Some(std.json.Value.Bool { value }) => if value {
+                CoerceTypes.Scalar
+            } else {
+                CoerceTypes.Off
+            },
+            _ => CoerceTypes.Off,
+        },
+    }
+    o.coerce_types = coerce
+    let defaults = match obj.get_view("useDefaults") {
+        .Some(std.json.Value.Str { value }) => if value == "empty" {
+            UseDefaults.Empty
+        } else {
+            UseDefaults.Only
+        },
+        .Some(std.json.Value.Bool { value }) => if value {
+            UseDefaults.Only
+        } else {
+            UseDefaults.Off
+        },
+        _ => match obj.get_view("use_defaults") {
+            .Some(std.json.Value.Str { value }) => if value == "empty" {
+                UseDefaults.Empty
+            } else {
+                UseDefaults.Only
+            },
+            .Some(std.json.Value.Bool { value }) => if value {
+                UseDefaults.Only
+            } else {
+                UseDefaults.Off
+            },
+            _ => UseDefaults.Off,
+        },
+    }
+    o.use_defaults = defaults
+    let remove = match obj.get_view("removeAdditional") {
+        .Some(std.json.Value.Str { value }) => if value == "all" {
+            RemoveAdditional.All
+        } else if value == "failing" {
+            RemoveAdditional.Failing
+        } else {
+            RemoveAdditional.True
+        },
+        .Some(std.json.Value.Bool { value }) => if value {
+            RemoveAdditional.True
+        } else {
+            RemoveAdditional.Off
+        },
+        _ => match obj.get_view("remove_additional") {
+            .Some(std.json.Value.Str { value }) => if value == "all" {
+                RemoveAdditional.All
+            } else if value == "failing" {
+                RemoveAdditional.Failing
+            } else {
+                RemoveAdditional.True
+            },
+            .Some(std.json.Value.Bool { value }) => if value {
+                RemoveAdditional.True
+            } else {
+                RemoveAdditional.Off
+            },
+            _ => RemoveAdditional.Off,
+        },
+    }
+    o.remove_additional = remove
     if flag_in(obj, "allErrors", "all_errors") is .Some(b) {
         o.all_errors = b
     }
@@ -146,8 +462,11 @@ pub fn options_from_json(obj: std.json.Value) -> Options {
     if flag_in(obj, "meta", "meta") is .Some(b) {
         o.meta = b
     }
-    if flag_in(obj, "messages", "messages") is .Some(b) {
-        o.messages = b
+    if obj.get_view("messages") is .Some(std.json.Value.Bool { value: false }) {
+        o.messages = false
+    }
+    if let_bool_false(obj, "messages") {
+        o.messages = false
     }
     if obj.get_view("schemaId") is .Some(v) {
         if v.as_str() is .Some(s) {
@@ -193,7 +512,90 @@ pub fn options_from_json(obj: std.json.Value) -> Options {
         },
         _ => (),
     }
+    match obj.get_view("schemas") {
+        .Some(std.json.Value.Object { keys, values }) => loop (i: u64 = 0) {
+            if i >= keys.len() {
+                break
+            }
+            o.schemas.insert(keys[i].clone(), values[i].clone())
+            continue(i + 1)
+        },
+        .Some(std.json.Value.List { items }) => loop (i: u64 = 0) {
+            if i >= items.len() {
+                break
+            }
+            let key = match items[i].get_view("$$id") {
+                .Some(v) => match v.as_str() {
+                    .Some(s) => s.clone(),
+                    .None => std.text.show(i),
+                },
+                .None => std.text.show(i),
+            }
+            o.schemas.insert(key, items[i].clone())
+            continue(i + 1)
+        },
+        _ => (),
+    }
+    match obj.get_view("keywords") {
+        .Some(std.json.Value.List { items }) => loop (i: u64 = 0) {
+            if i >= items.len() {
+                break
+            }
+            o.keywords.push(items[i].encode())
+            continue(i + 1)
+        },
+        .Some(std.json.Value.Object { keys, values }) => loop (i: u64 = 0) {
+            if i >= keys.len() {
+                break
+            }
+            let def0 = values[i].clone()
+            if def0.get_view("keyword").is_none() {
+                let obj2 = std.json.object()
+                obj2.push("keyword", std.json.Value.Str { value: keys[i].clone() })
+                let def = merge_json(obj2.finish(), def0)
+                o.keywords.push(def.encode())
+            } else {
+                o.keywords.push(def0.encode())
+            }
+            continue(i + 1)
+        },
+        _ => (),
+    }
     o
+}
+
+priv fn let_bool_false(obj: std.json.Value, key: str) -> bool {
+    match obj.get_view(key) {
+        .Some(std.json.Value.Bool { value }) => !value,
+        _ => false,
+    }
+}
+
+priv fn merge_json(base: std.json.Value, extra: std.json.Value) -> std.json.Value {
+    match base {
+        std.json.Value.Object { keys: bk, values: bv } => match extra {
+            std.json.Value.Object { keys: ek, values: ev } => {
+                let out = std.json.object()
+                loop (i: u64 = 0) {
+                    if i >= bk.len() {
+                        break
+                    }
+                    out.push(bk[i].clone(), bv[i].clone())
+                    continue(i + 1)
+                }
+                loop (i: u64 = 0) {
+                    if i >= ek.len() {
+                        break
+                    }
+                    out.push(ek[i].clone(), ev[i].clone())
+                    continue(i + 1)
+                }
+                out.finish()
+            },
+            _ => base,
+        },
+        _ => extra,
+    }
 }
 
 pub fn empty_params() -> std.json.Value {
@@ -220,6 +622,7 @@ move keyword: str,
 move params: std.json.Value,
 move message: Option<str>,
 move verbose_schema: Option<std.json.Value>,
+move verbose_parent: Option<std.json.Value>,
 move verbose_data: Option<std.json.Value>
 ) -> ErrorObject {
     ErrorObject {
@@ -229,6 +632,7 @@ move verbose_data: Option<std.json.Value>
         params,
         message,
         schema: verbose_schema,
+        parentSchema: verbose_parent,
         data: verbose_data,
     }
 }
@@ -262,7 +666,11 @@ pub fn error_to_json(e: ErrorObject, options: Options) -> std.json.Value {
 }
 
 // AJV errorsText (core.ts:655-663).
-pub fn errors_text(errors: Vec<ErrorObject>, separator: str, data_var: str) -> str {
+pub fn errors_text(
+errors: Vec<ErrorObject>,
+separator: str,
+data_var: str
+) -> str {
     if errors.is_empty() {
         return "No errors"
     }
@@ -273,12 +681,44 @@ pub fn errors_text(errors: Vec<ErrorObject>, separator: str, data_var: str) -> s
         }
         let msg = match e.message {
             .Some(m) => m.clone(),
-            .None => "",
+            .None => "undefined",
         }
         out.push("${data_var}${e.instancePath} ${msg}")
         continue()
     }
     out
+}
+
+// AJV ValidationError (ajv/lib/runtime/validation_error.ts).
+pub fn validation_error_json(errors: Vec<ErrorObject>) -> std.json.Value {
+    let arr: Vec<std.json.Value> = []
+    for e in errors {
+        arr.push(error_to_json(e, Options {}))
+        continue()
+    }
+    let out = std.json.object()
+    out.push("name", std.json.Value.Str { value: "ValidationError" })
+    out.push("message", std.json.Value.Str { value: "validation failed" })
+    out.push("errors", std.json.Value.parse(std.json.encode(arr)) ?? std.json.Value.Null)
+    out.push("ajv", std.json.Value.Bool { value: true })
+    out.push("validation", std.json.Value.Bool { value: true })
+    out.finish()
+}
+
+// AJV MissingRefError (ajv/lib/compile/ref_error.ts).
+pub fn missing_ref_error_json(
+move missing_ref: str,
+move missing_schema: str,
+move message: str
+) -> std.json.Value {
+    let out = std.json.object()
+    out.push("ok", std.json.Value.Bool { value: false })
+    out.push("kind", std.json.Value.Str { value: "MissingRefError" })
+    out.push("name", std.json.Value.Str { value: "MissingRefError" })
+    out.push("message", std.json.Value.Str { value: message })
+    out.push("missingRef", std.json.Value.Str { value: missing_ref })
+    out.push("missingSchema", std.json.Value.Str { value: missing_schema })
+    out.finish()
 }
 
 pub enum CompileError {

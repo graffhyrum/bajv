@@ -2,13 +2,15 @@
 
 ## Provenance
 
-- **Cases:** `ajv_cases.ndjson` (2864 lines); canonical outcomes `ajv_oracle.ndjson` (2864 lines), 2864 matches / 0 mismatches via `./bajv compare`.
+- **Cases:** `ajv_cases.ndjson` (4704 lines); canonical outcomes `ajv_oracle.ndjson` (4704 lines), 4704 matches / 0 mismatches via `./bajv compare`.
 - **Oracle:** unmodified AJV `8.20.0` (`5ead5fd1`) via `require("./ajv/dist/ajv.js")`, `ajv/dist/2019.js` and `ajv/dist/2020.js`, Node 26.13.1. One-off Node invocation; no oracle script is committed.
 - **Sources:**
   - first 799 cases: original pinned slice (46 curated AJV fixtures + all core draft-07 suite cases, `options: {"strict": false}` for suite files);
   - 25 curated dialect, strict-mode and format-registry cases (`dialect`, `formats`);
-  - all `draft2019-09/*.json` and `draft2020-12/*.json` core suite files in filename order with `dialect` set to `2019` / `2020`, `options: {"strict": false}`, and pinned `schemas` remote closures from `ajv/spec/JSON-Schema-Test-Suite/remotes` where referenced.
+  - all `draft2019-09/*.json` and `draft2020-12/*.json` core suite files in filename order with `dialect` set to `2019` / `2020`, `options: {"strict": false}`, and pinned `schemas` remote closures from `ajv/spec/JSON-Schema-Test-Suite/remotes` where referenced;
+  - 1840 option/API cases: 14 option vectors (`allErrors`, `verbose`, `messages:false`, `coerceTypes` true/"array", `useDefaults` true/"empty", `removeAdditional` true/"all"/"failing", `strict` false/"log", `strictNumbers:false`, `validateFormats:false`) over local `ajv/spec/tests` fixtures without external `$ref`; coercion matrix from `ajv/spec/coercion.spec.ts` (root and nested); targeted `useDefaults`/`removeAdditional`/reporting/strict/`$data` cases from `ajv/spec/options/*.spec.ts`, `errors.spec.ts` and `ajv.spec.ts`; 20 API cases (`validate`, `validateSchema`, `errorsText`, `getSchema`, `removeSchema`, `addKeyword` validate/macro, `addVocabulary`, `compileAsync`, `ValidationError`, `MissingRefError`). Canonical outcomes include post-validation `data` for every non-exception record.
 - **Excluded files:** `optional/*`, `refRemote.json`, `format-assertion.json` (out-of-slice optional vocabularies / network remotes / format assertion meta-schemas). `format.json` cases are included as annotations with no format registry (`strict: false`, matching AJV's suite runner without `ajv-formats` format assertions).
+- **Excluded local option-vector fixtures:** 126 of 241 local `ajv/spec/tests` cases (14 vectors each = 1764 excluded case lines) whose fixture file contains an external `$ref` or `http://localhost:1234` remote dependency; those cases require AJV's HTTP/remote registry and are not pinned in this corpus.
 - **Excluded upstream oracle failures (12 cases, never reproducible as canonical outcomes):** `draft2019-09/ref.json#15/*`, `#16/*` and `draft2020-12/ref.json#15/*`, `#16/*` throw `RangeError: Maximum call stack size exceeded` inside AJV 8.20.0 itself.
 
 ## Documented skips (40 cases; 52 total exclusions with the 12 oracle failures above)

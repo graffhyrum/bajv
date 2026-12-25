@@ -20,6 +20,10 @@ pub struct Frame {
     pub options: bajv.types.Options
     pub plan: bajv.plan.Plan
     pub instance_path: str = ""
+    pub path: Vec<str> = []
+    pub data: std.json.Value
+    pub local: std.json.Value
+    pub parent_schema: Option<std.json.Value> = .None
     pub depth: u64 = 0
     pub props_all: bool = false
     pub props: Vec<str> = []
@@ -28,13 +32,19 @@ pub struct Frame {
     pub scope: Vec<str> = []
 }
 
-pub fn Frame.new(options: bajv.types.Options, plan: bajv.plan.Plan) -> Frame {
+pub fn Frame.new(
+options: bajv.types.Options,
+plan: bajv.plan.Plan,
+data: std.json.Value
+) -> Frame {
     let scope: Vec<str> = [plan.root_base.clone()]
     Frame {
         errors: [],
         all_errors: options.all_errors,
         options: options.clone(),
         plan: plan.clone(),
+        data: data.clone(),
+        local: data.clone(),
         scope,
     }
 }
@@ -48,9 +58,20 @@ priv fn branch(frame: Frame, all_errors: bool, silent: bool) -> Frame {
         options: bajv.types.Options { all_errors, ..frame.options.clone() },
         plan: frame.plan.clone(),
         instance_path: frame.instance_path.clone(),
+        path: frame.path.clone(),
+        data: frame.data.clone(),
+        local: frame.local.clone(),
+        parent_schema: frame.parent_schema.clone(),
         depth: frame.depth,
         scope: frame.scope.clone(),
     }
+}
+
+// Replace the current instance value and carry the mutation up to the root.
+priv fn replace_current(mut frame: Frame, new_data: std.json.Value) {
+    frame.local = new_data.clone()
+    let root = frame.data.clone()
+    frame.data = bajv.mutate.replace_at(move root, frame.path, new_data)
 }
 
 priv fn dynamic_target(frame: Frame, anchor: str, static_target: str) -> str {
@@ -118,16 +139,30 @@ priv fn reset_eval(mut frame: Frame) {
     frame.items = 0
 }
 
+// Re-read the current value at the frame's instance path after a nested
+// validation may have mutated the root (coercion, defaults, removeAdditional).
+priv fn sync_local(mut frame: Frame) {
+    frame.local = bajv.mutate.resolve_data_ref(
+    frame.data.clone(),
+    frame.path,
+    bajv.types.DataRef { up: 0, pointer: [] },
+    ) ?? frame.local.clone()
+}
+
 // Enter a child instance location with a fresh evaluation scope; merge the
 // child's evaluated properties/items back into the parent afterwards.
 priv fn descend(mut frame: Frame, token: str, node: bajv.plan.Node, data: std.json.Value) {
     let saved = capture_eval(frame)
     let parent_path = frame.instance_path.clone()
+    let path_len = frame.path.len()
     frame.instance_path = child_path(frame, token)
+    frame.path.push(token.clone())
     reset_eval(mut frame)
     validate_node(mut frame, node, data)
     let child = capture_eval(frame)
     frame.instance_path = parent_path
+    frame.path = frame.path.slice(0, path_len)
+    sync_local(mut frame)
     frame.props_all = saved.props_all || child.props_all
     frame.props = saved.props
     if !frame.props_all {
@@ -181,6 +216,7 @@ priv fn subschema_branch(mut frame: Frame, node: bajv.plan.Node, data: std.json.
     }
     frame.items_all = saved.items_all || child.items_all
     frame.items = if frame.items_all { 0 } else if saved.items > child.items { saved.items } else { child.items }
+    sync_local(mut frame)
     frame.failed
 }
 
@@ -222,6 +258,7 @@ move keyword: str,
 move params: std.json.Value,
 move message: str,
 move schema: Option<std.json.Value>,
+move parent_schema: Option<std.json.Value>,
 move data: Option<std.json.Value>
 ) {
     frame.failed = true
@@ -233,7 +270,20 @@ move data: Option<std.json.Value>
     } else {
         Option.None<str>
     }
-    let sch = if frame.options.verbose { schema } else { Option.None<std.json.Value> }
+    let sch = if frame.options.verbose {
+        match schema {
+            .Some(s) => Option.Some(s),
+            .None => match frame.parent_schema {
+                .Some(p) => match p.get_view(keyword) {
+                    .Some(v) => Option.Some(v.to_owned()),
+                    .None => Option.None<std.json.Value>,
+                },
+                .None => Option.None<std.json.Value>,
+            },
+        }
+    } else {
+        Option.None<std.json.Value>
+    }
     let dat = if frame.options.verbose { data } else { Option.None<std.json.Value> }
     frame.errors.push(bajv.types.ErrorObject.new(
     frame.instance_path.clone(),
@@ -242,6 +292,7 @@ move data: Option<std.json.Value>
     params,
     msg,
     sch,
+    parent_schema,
     dat,
     ))
 }
@@ -278,6 +329,92 @@ priv fn required_schema(names: Vec<str>) -> Option<std.json.Value> {
     Option.Some(std.json.Value.parse(std.json.encode(names)) ?? std.json.Value.Null)
 }
 
+// AJV KeywordCxt.check$data: undefined reference skips the keyword, a wrong
+// schemaType emits the `$data` keyword error, otherwise the resolved value is used.
+priv fn resolve_data(
+mut frame: Frame,
+arg: bajv.plan.DataArg,
+move keyword: str,
+move schema_path: str,
+move verbose_data: Option<std.json.Value>
+) -> Option<std.json.Value> {
+    let root = frame.data.clone()
+    let resolved = bajv.mutate.resolve_data_ref(move root, frame.path, arg.reference)?
+    let valid_type = match arg.schema_type {
+        "" => true,
+        "number" => match resolved.as_f64() {
+            .Some(n) => !frame.options.strict_numbers || n == n && n < 1.0 / 0.0 && n > -1.0 / 0.0,
+            .None => false,
+        },
+        "array" => resolved.is_array(),
+        "string" => resolved.is_str(),
+        "boolean" => resolved.is_bool(),
+        _ => true,
+    }
+    if !valid_type {
+        let msg = if arg.schema_type.is_empty() {
+            "\"${keyword}\" keyword is invalid ($$data)"
+        } else {
+            "\"${keyword}\" keyword must be ${arg.schema_type} ($$data)"
+        }
+        report_error(
+        mut frame,
+        move schema_path,
+        move keyword,
+        bajv.types.empty_params(),
+        msg,
+        .None,
+        frame.parent_schema.clone(),
+        move verbose_data,
+        )
+        return .None
+    }
+    .Some(resolved)
+}
+
+priv fn apply_defaults(
+mut frame: Frame,
+entries: Vec<(str, std.json.Value)>,
+array: bool,
+move data: std.json.Value
+) {
+    let empty = frame.options.use_defaults == bajv.types.UseDefaults.Empty
+    let current = loop (i: u64 = 0, cur: std.json.Value = move data) {
+        if i >= entries.len() {
+            break cur
+        }
+        let entry = entries[i].clone()
+        let idx = std.num.parse_u64(entry.0) ?? std.u64.MAX
+        let existing: Option<std.json.Value> = if array {
+            if idx < cur.len() {
+                Option.Some(cur.at(idx) ?? std.json.Value.Null)
+            } else {
+                Option.None<std.json.Value>
+            }
+        } else {
+            match cur.get_view(entry.0) {
+                .Some(v) => Option.Some(v.to_owned()),
+                .None => Option.None<std.json.Value>,
+            }
+        }
+        let replace = match existing {
+            .None => true,
+            .Some(v) => empty && (v.is_null() || v.as_str() == .Some("")),
+        }
+        let next = if replace {
+            if array {
+                bajv.mutate.set_index(cur, idx, entry.1.clone())
+            } else {
+                bajv.mutate.set_key(cur, entry.0, entry.1.clone())
+            }
+        } else {
+            cur
+        }
+        continue(i + 1, next)
+    }
+    replace_current(mut frame, current)
+}
+
 priv fn validate_check(
 mut frame: Frame,
 check: bajv.plan.Check,
@@ -296,19 +433,31 @@ data: std.json.Value
             label,
             type_param,
         } => {
-            let actual = bajv.plan.json_type_of(data)
-            let ok = for t in types {
-                if actual == t {
-                    break true
+            let ok = bajv.mutate.types_match(types, data, frame.options.strict_numbers)
+            if !ok && frame.options.coerce_types != bajv.types.CoerceTypes.Off {
+                match bajv.mutate.coerce(
+                types,
+                data,
+                frame.options.coerce_types,
+                frame.options.strict_numbers,
+                ) {
+                    .Some(coerced) => {
+                        if !frame.path.is_empty() || !data.is_array() {
+                            replace_current(mut frame, coerced)
+                        }
+                    },
+                    .None => report_error(
+                    mut frame,
+                    schema_path.clone(),
+                    "type",
+                    obj1("type", type_param.clone()),
+                    label.clone(),
+                    .Some(type_param.clone()),
+                    frame.parent_schema.clone(),
+                    verbose_data.clone(),
+                    ),
                 }
-                if t == bajv.plan.JsonType.Number && actual == bajv.plan.JsonType.Integer {
-                    break true
-                }
-                continue()
-            } else {
-                false
-            }
-            if !ok {
+            } else if !ok {
                 report_error(
                 mut frame,
                 schema_path.clone(),
@@ -316,8 +465,45 @@ data: std.json.Value
                 obj1("type", type_param.clone()),
                 label.clone(),
                 .Some(type_param.clone()),
+                frame.parent_schema.clone(),
                 verbose_data.clone(),
                 )
+            }
+        }
+        bajv.plan.Check.Defaults { entries, array } => {
+            apply_defaults(mut frame, entries, array, data.clone())
+        }
+        bajv.plan.Check.Custom { schema_path, keyword, form } => {
+            match form {
+                bajv.plan.CustomForm.Predicate { predicate, schema } => {
+                    if !bajv.mutate.predicate_passes(predicate, data, schema) {
+                        report_error(
+                        mut frame,
+                        schema_path.clone(),
+                        keyword.clone(),
+                        bajv.types.empty_params(),
+                        "must pass \"${keyword}\" keyword validation",
+                        .Some(schema.clone()),
+                        frame.parent_schema.clone(),
+                        verbose_data.clone(),
+                        )
+                    }
+                },
+                bajv.plan.CustomForm.Macro { node } => {
+                    let failed = subschema_branch(mut frame, node, data)
+                    if failed {
+                        report_error(
+                        mut frame,
+                        schema_path.clone(),
+                        keyword.clone(),
+                        bajv.types.empty_params(),
+                        "must pass \"${keyword}\" keyword validation",
+                        .None,
+                        frame.parent_schema.clone(),
+                        verbose_data.clone(),
+                        )
+                    }
+                },
             }
         }
         bajv.plan.Check.Noop => (),
@@ -328,17 +514,71 @@ data: std.json.Value
             let target = dynamic_target(frame, anchor, static_target)
             call_ref_node(mut frame, target, data)
         }
-        bajv.plan.Check.Format { schema_path, format, def } => {
-            if def is .Some(f) {
+        bajv.plan.Check.Format { schema_path, format, def, data: arg } => {
+            if !data.is_str() && !data.is_number() {
+                return
+            }
+            let (name, fdef) = match arg {
+                .Some(r) => {
+                    let v = match resolve_data(
+                    mut frame,
+                    r,
+                    "format",
+                    schema_path.clone(),
+                    verbose_data.clone(),
+                    ) {
+                        .Some(v) => v,
+                        .None => return,
+                    }
+                    let name = match v.as_str() {
+                        .Some(s) => s.clone(),
+                        .None => return,
+                    }
+                    let text: Option<str> = match frame.plan.formats.lookup(name.clone()) {
+                        .Some(t) => Option.Some(t.clone()),
+                        .None => .None,
+                    }
+                    let parsed = match text {
+                        .Some(t) => try {
+                            Option.Some(bajv.plan.parse_format_definition_with(frame.options, t)?)
+                        } catch {
+                            bajv.types.CompileError.InvalidSchema { .. } => Option.None<bajv.plan.FormatDef>,
+                            bajv.types.CompileError.Unsupported { .. } => Option.None<bajv.plan.FormatDef>,
+                            bajv.types.CompileError.MissingRef { .. } => Option.None<bajv.plan.FormatDef>,
+                        },
+                        .None => Option.None<bajv.plan.FormatDef>,
+                    }
+                    let fdef = parsed
+                    if fdef.is_none() && frame.options.strict_schema
+                    && !frame.options.strict_schema_log {
+                        let param = std.json.Value.Str { value: name.clone() }
+                        report_error(
+                        mut frame,
+                        schema_path.clone(),
+                        "format",
+                        obj1("format", param.clone()),
+                        "must match format \"${name}\"",
+                        .Some(param),
+                        frame.parent_schema.clone(),
+                        verbose_data.clone(),
+                        )
+                        return
+                    }
+                    (name, fdef)
+                },
+                .None => (format.clone(), def.clone()),
+            }
+            if fdef is .Some(f) && !(f.check is bajv.plan.FormatCheck.Async) {
                 if !bajv.plan.format_passes(f, data) {
-                    let param = std.json.Value.Str { value: format.clone() }
+                    let param = std.json.Value.Str { value: name.clone() }
                     report_error(
                     mut frame,
                     schema_path.clone(),
                     "format",
                     obj1("format", param.clone()),
-                    "must match format \"${format}\"",
+                    "must match format \"${name}\"",
                     .Some(param),
+                    frame.parent_schema.clone(),
                     verbose_data.clone(),
                     )
                 }
@@ -372,6 +612,7 @@ data: std.json.Value
                             ),
                             "must NOT have unevaluated properties",
                             .Some(std.json.Value.Bool { value: false }),
+                            frame.parent_schema.clone(),
                             .Some(data.clone()),
                             )
                             if !frame.all_errors {
@@ -386,6 +627,7 @@ data: std.json.Value
                                 break
                             }
                         }
+                        _ => (),
                     }
                 }
                 continue(i + 1)
@@ -412,6 +654,7 @@ data: std.json.Value
                         obj1("limit", json_num(from)),
                         "must NOT have more than ${from} items",
                         .Some(std.json.Value.Bool { value: false }),
+                        frame.parent_schema.clone(),
                         .Some(data.clone()),
                         )
                     }
@@ -427,15 +670,40 @@ data: std.json.Value
                         }
                         continue(i + 1)
                     },
+                    _ => (),
                 }
             }
         }
         bajv.plan.Check.Required {
             schema_path,
             names,
+            data: arg,
         } => {
             if !data.is_object() {
                 return
+            }
+            let names = match arg {
+                .Some(r) => match resolve_data(
+                mut frame,
+                r,
+                "required",
+                schema_path.clone(),
+                verbose_data.clone(),
+                ) {
+                    .Some(std.json.Value.List { items }) => {
+                        let out: Vec<str> = []
+                        loop (i: u64 = 0) {
+                            if i >= items.len() {
+                                break
+                            }
+                            out.push(items[i].as_str() ?? "")
+                            continue(i + 1)
+                        }
+                        out
+                    },
+                    _ => return,
+                },
+                .None => names,
             }
             for name in names {
                 if data.get_view(name) is .None {
@@ -446,6 +714,7 @@ data: std.json.Value
                     obj1("missingProperty", std.json.Value.Str { value: name.clone() }),
                     "must have required property '${name}'",
                     required_schema(names),
+                    frame.parent_schema.clone(),
                     .Some(data.clone()),
                     )
                     if !frame.all_errors {
@@ -479,15 +748,23 @@ data: std.json.Value
                 _ => return,
             }
             frame.props_all = true
-            loop (i: u64 = 0) {
+            let result = loop (i: u64 = 0, cur: std.json.Value = data.clone(), changed: bool = false) {
                 if i >= keys.len() {
-                    break
+                    break (cur, changed)
                 }
                 let key = keys[i].clone()
                 if !is_defined_key(defined, patterns, key) {
                     match behavior {
                         bajv.plan.AdditionalBehavior.Skip => (),
+                        bajv.plan.AdditionalBehavior.Remove => {
+                            let next = bajv.mutate.delete_key(cur, key)
+                            continue(i + 1, next, true)
+                        },
                         bajv.plan.AdditionalBehavior.Reject => {
+                            if frame.options.remove_additional != bajv.types.RemoveAdditional.Off {
+                                let next = bajv.mutate.delete_key(cur, key)
+                                continue(i + 1, next, true)
+                            }
                             report_error(
                             mut frame,
                             schema_path.clone(),
@@ -498,27 +775,58 @@ data: std.json.Value
                             ),
                             "must NOT have additional properties",
                             .Some(std.json.Value.Bool { value: false }),
-                            .Some(data.clone()),
+                            frame.parent_schema.clone(),
+                            .Some(cur.clone()),
                             )
                             if !frame.all_errors {
-                                break
+                                break (cur, changed)
                             }
-                        }
+                        },
                         bajv.plan.AdditionalBehavior.Subschema(sub) => {
                             descend(mut frame, key, sub, values[i])
                             if !frame.all_errors && !frame.errors.is_empty() {
-                                break
+                                break (cur, changed)
                             }
-                        }
+                        },
+                        bajv.plan.AdditionalBehavior.RemoveFailing(sub) => {
+                            let child = branch(frame, false, true)
+                            child.instance_path = child_path(frame, key)
+                            child.path.push(key.clone())
+                            let _ = validate_node(mut child, sub, values[i].clone())
+                            frame.data = child.data.clone()
+                            let next = if child.failed {
+                                bajv.mutate.delete_key(cur, key)
+                            } else {
+                                bajv.mutate.set_key(cur, key, child.local.clone())
+                            }
+                            continue(i + 1, next, true)
+                        },
                     }
                 }
-                continue(i + 1)
+                continue(i + 1, cur, changed)
+            }
+            if result.1 {
+                replace_current(mut frame, result.0)
             }
         }
         bajv.plan.Check.Const {
             schema_path,
             value,
+            data: arg,
         } => {
+            let value = match arg {
+                .Some(r) => match resolve_data(
+                mut frame,
+                r,
+                "const",
+                schema_path.clone(),
+                verbose_data.clone(),
+                ) {
+                    .Some(v) => v,
+                    .None => return,
+                },
+                .None => value,
+            }
             if !bajv.runtime.equal.equal(data.clone(), value.clone()) {
                 report_error(
                 mut frame,
@@ -527,6 +835,7 @@ data: std.json.Value
                 obj1("allowedValue", value.clone()),
                 "must be equal to constant",
                 .Some(value.clone()),
+                frame.parent_schema.clone(),
                 verbose_data.clone(),
                 )
             }
@@ -534,7 +843,31 @@ data: std.json.Value
         bajv.plan.Check.Enum {
             schema_path,
             values,
+            data: arg,
         } => {
+            let values = match arg {
+                .Some(r) => match resolve_data(
+                mut frame,
+                r,
+                "enum",
+                schema_path.clone(),
+                verbose_data.clone(),
+                ) {
+                    .Some(std.json.Value.List { items }) => {
+                        let out: Vec<std.json.Value> = []
+                        loop (i: u64 = 0) {
+                            if i >= items.len() {
+                                break
+                            }
+                            out.push(items[i].clone())
+                            continue(i + 1)
+                        }
+                        out
+                    },
+                    _ => return,
+                },
+                .None => values,
+            }
             let ok = for candidate in values {
                 if bajv.runtime.equal.equal(data.clone(), candidate.clone()) {
                     break true
@@ -553,6 +886,7 @@ data: std.json.Value
                 obj1("allowedValues", allowed.clone()),
                 "must be equal to one of the allowed values",
                 .Some(allowed),
+                frame.parent_schema.clone(),
                 verbose_data.clone(),
                 )
             }
@@ -563,8 +897,25 @@ data: std.json.Value
             comparison,
             limit,
             limit_json,
+            data: arg,
         } => {
-            if data.as_f64() is .Some(x) && number_fails(comparison, x, limit) {
+            if data.as_f64() is .None {
+                return
+            }
+            let (limit, limit_json) = match arg {
+                .Some(r) => match resolve_data(
+                mut frame,
+                r,
+                keyword.clone(),
+                schema_path.clone(),
+                verbose_data.clone(),
+                ) {
+                    .Some(v) => (v.as_f64() ?? 0.0, v),
+                    .None => return,
+                },
+                .None => (limit, limit_json.clone()),
+            }
+            if number_fails(comparison, data.as_f64() ?? 0.0, limit) {
                 let message = "must be ${comparison} ${number_text(limit)}"
                 report_error(
                 mut frame,
@@ -578,6 +929,7 @@ data: std.json.Value
                 ),
                 message,
                 .Some(limit_json.clone()),
+                frame.parent_schema.clone(),
                 verbose_data.clone(),
                 )
             }
@@ -589,6 +941,7 @@ data: std.json.Value
             limit_json,
             target,
             unit,
+            data: arg,
         } => {
             let applies = match target {
                 bajv.plan.LimitTarget.StringChars => data.is_str(),
@@ -596,6 +949,19 @@ data: std.json.Value
                 bajv.plan.LimitTarget.ObjectProps => data.is_object(),
             }
             if applies {
+                let (limit, limit_json) = match arg {
+                    .Some(r) => match resolve_data(
+                    mut frame,
+                    r,
+                    keyword.clone(),
+                    schema_path.clone(),
+                    verbose_data.clone(),
+                    ) {
+                        .Some(v) => (v.as_u64() ?? 0, v),
+                        .None => return,
+                    },
+                    .None => (limit, limit_json.clone()),
+                }
                 let len = match target {
                     bajv.plan.LimitTarget.StringChars => {
                         let s = data.as_str() ?? ""
@@ -621,6 +987,7 @@ data: std.json.Value
                     obj1("limit", limit_json.clone()),
                     message,
                     .Some(limit_json.clone()),
+                    frame.parent_schema.clone(),
                     verbose_data.clone(),
                     )
                 }
@@ -630,7 +997,24 @@ data: std.json.Value
             schema_path,
             divisor,
             divisor_json,
+            data: arg,
         } => {
+            if data.as_f64() is .None {
+                return
+            }
+            let (divisor, divisor_json) = match arg {
+                .Some(r) => match resolve_data(
+                mut frame,
+                r,
+                "multipleOf",
+                schema_path.clone(),
+                verbose_data.clone(),
+                ) {
+                    .Some(v) => (v.as_f64() ?? 0.0, v),
+                    .None => return,
+                },
+                .None => (divisor, divisor_json.clone()),
+            }
             if data.as_f64() is .Some(x) {
                 let bad = if divisor == 0.0 {
                     true
@@ -649,6 +1033,7 @@ data: std.json.Value
                     obj1("multipleOf", divisor_json.clone()),
                     message,
                     .Some(divisor_json.clone()),
+                    frame.parent_schema.clone(),
                     verbose_data.clone(),
                     )
                 }
@@ -658,7 +1043,53 @@ data: std.json.Value
             schema_path,
             pattern,
             matcher,
+            data: arg,
         } => {
+            if !data.is_str() {
+                return
+            }
+            let (pattern, matcher) = match arg {
+                .Some(r) => {
+                    let v = match resolve_data(
+                    mut frame,
+                    r,
+                    "pattern",
+                    schema_path.clone(),
+                    verbose_data.clone(),
+                    ) {
+                        .Some(v) => v,
+                        .None => return,
+                    }
+                    let pat = v.as_str() ?? ""
+                    let m = match try {
+                        Option.Some(bajv.runtime.regex.Matcher.compile(
+                        pat,
+                        bajv.runtime.regex.Options { unicode: frame.options.unicode_reg_exp },
+                        )?)
+                    } catch {
+                        bajv.runtime.regex.InvalidPattern { .. } => Option.None<bajv.runtime.regex.Matcher>,
+                    } {
+                        .Some(m) => m,
+                        .None => {
+                            if data.is_str() {
+                                report_error(
+                                mut frame,
+                                schema_path.clone(),
+                                "pattern",
+                                obj1("pattern", v.clone()),
+                                "must match pattern \"${pat}\"",
+                                .Some(v),
+                                frame.parent_schema.clone(),
+                                verbose_data.clone(),
+                                )
+                            }
+                            return
+                        },
+                    }
+                    (pat.clone(), m)
+                },
+                .None => (pattern.clone(), matcher.clone()),
+            }
             if data.as_str() is .Some(s) && !bajv.runtime.regex.is_match(matcher, s) {
                 let param = std.json.Value.Str { value: pattern.clone() }
                 report_error(
@@ -668,6 +1099,7 @@ data: std.json.Value
                 obj1("pattern", param.clone()),
                 "must match pattern \"${pattern}\"",
                 .Some(param),
+                frame.parent_schema.clone(),
                 verbose_data.clone(),
                 )
             }
@@ -762,6 +1194,7 @@ data: std.json.Value
                         obj1("limit", json_num(limit)),
                         "must NOT have more than ${limit} items",
                         .Some(std.json.Value.Bool { value: false }),
+                        frame.parent_schema.clone(),
                         verbose_data.clone(),
                         )
                         if !frame.all_errors {
@@ -774,6 +1207,7 @@ data: std.json.Value
                             break
                         }
                     }
+                    _ => (),
                 }
                 continue(i + 1)
             }
@@ -826,6 +1260,7 @@ data: std.json.Value
                     bajv.types.empty_params(),
                     "must match a schema in anyOf",
                     .None,
+                    frame.parent_schema.clone(),
                     verbose_data.clone(),
                     )
                 }
@@ -874,6 +1309,7 @@ data: std.json.Value
                     obj1("passingSchemas", passing_json),
                     "must match exactly one schema in oneOf",
                     .None,
+                    frame.parent_schema.clone(),
                     verbose_data.clone(),
                     )
                 }
@@ -888,6 +1324,7 @@ data: std.json.Value
                 bajv.types.empty_params(),
                 "must NOT be valid",
                 .None,
+                frame.parent_schema.clone(),
                 verbose_data.clone(),
                 )
             }
@@ -953,6 +1390,7 @@ data: std.json.Value
                                     ),
                                     message,
                                     .None,
+                                    frame.parent_schema.clone(),
                                     verbose_data.clone(),
                                     )
                                     if !frame.all_errors {
@@ -1007,6 +1445,7 @@ data: std.json.Value
                 obj1("propertyName", std.json.Value.Str { value: key.clone() }),
                 "property name must be valid",
                 .None,
+                frame.parent_schema.clone(),
                 verbose_data.clone(),
                 )
                 if !frame.all_errors {
@@ -1064,17 +1503,74 @@ data: std.json.Value
                 params,
                 message,
                 .None,
+                frame.parent_schema.clone(),
                 verbose_data.clone(),
                 )
             }
         }
-        bajv.plan.Check.UniqueItems { schema_path } => {
+        bajv.plan.Check.UniqueItems { schema_path, data: arg, optimized, item_types } => {
             let owned = data.clone()
             let values = match owned {
                 std.json.Value.List { items: vals } => vals,
                 _ => return,
             }
+            if arg is .Some(r) {
+                let v = match resolve_data(
+                mut frame,
+                r,
+                "uniqueItems",
+                schema_path.clone(),
+                verbose_data.clone(),
+                ) {
+                    .Some(v) => v,
+                    .None => return,
+                }
+                if !(v.as_bool() ?? false) {
+                    return
+                }
+            }
             let len = values.len()
+            if len > 1 && optimized {
+                let seen: Map<str, u64> = Map.new<str, u64>()
+                loop (k: u64 = len) {
+                    if k == 0 {
+                        break
+                    }
+                    let i = k - 1
+                    if !item_types.is_empty() {
+                        let ok = for t in item_types {
+                            if bajv.mutate.matches_item_type(values[i], t) {
+                                break true
+                            }
+                            continue()
+                        } else {
+                            false
+                        }
+                        if !ok {
+                            continue(k - 1)
+                        }
+                    }
+                    let key = std.json.encode(values[i])
+                    match seen.lookup(key.clone()) {
+                        .Some(j) => {
+                            report_error(
+                            mut frame,
+                            schema_path.clone(),
+                            "uniqueItems",
+                            obj2("i", json_num(i), "j", json_num(j)),
+                            "must NOT have duplicate items (items ## ${j} and ${i} are identical)",
+                            .Some(std.json.Value.Bool { value: true }),
+                            frame.parent_schema.clone(),
+                            verbose_data.clone(),
+                            )
+                            break
+                        },
+                        .None => seen.insert(key, i),
+                    }
+                    continue(k - 1)
+                }
+                return
+            }
             if len > 1 {
                 loop (r: u64 = 0) {
                     if r + 1 >= len {
@@ -1094,6 +1590,7 @@ data: std.json.Value
                             obj2("i", json_num(i), "j", json_num(j)),
                             "must NOT have duplicate items (items ## ${j} and ${i} are identical)",
                             .Some(std.json.Value.Bool { value: true }),
+                            frame.parent_schema.clone(),
                             verbose_data.clone(),
                             )
                             break
@@ -1126,31 +1623,44 @@ data: std.json.Value
                 bajv.types.empty_params(),
                 "boolean schema is false",
                 .Some(std.json.Value.Bool { value: false }),
+                frame.parent_schema.clone(),
                 .Some(data.clone()),
                 )
             }
         }
-        bajv.plan.Node.Schema { checks, .. } => {
-            loop (i: u64 = 0) {
+        bajv.plan.Node.Schema { checks, parent, .. } => {
+            let saved_parent = frame.parent_schema.clone()
+            frame.parent_schema = Option.Some(parent.clone())
+            let init = data.clone()
+            let _ = loop (i: u64 = 0, cur: std.json.Value = init) {
                 if i >= checks.len() {
-                    break
+                    break cur
                 }
                 if !frame.all_errors && !frame.errors.is_empty() {
-                    break
+                    break cur
                 }
-                validate_check(mut frame, checks[i], data)
-                continue(i + 1)
+                frame.local = cur.clone()
+                validate_check(mut frame, checks[i], cur)
+                continue(i + 1, frame.local.clone())
             }
+            frame.parent_schema = saved_parent
         }
     }
+}
+
+pub struct Result {
+    pub valid: bool
+    pub errors: Vec<bajv.types.ErrorObject>
+    pub data: std.json.Value
 }
 
 pub fn run(
 plan: bajv.plan.Plan,
 data: std.json.Value,
 options: bajv.types.Options
-) -> Vec<bajv.types.ErrorObject> {
-    let frame = Frame.new(options, plan)
+) -> Result {
+    let frame = Frame.new(options, plan, data)
     validate_node(mut frame, plan.root, data)
-    frame.errors
+    let mutated = if data.is_object() || data.is_array() { frame.data } else { data }
+    Result { valid: frame.errors.is_empty(), errors: frame.errors, data: mutated }
 }
